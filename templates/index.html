@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Vault — SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="hero card">
+  <div>
+    <h1>Secure image vault</h1>
+    <p>Register your images, find exact or visually similar copies across authorized sources, score deepfake likelihood on a GPU, extract forensic metadata and build a user-reviewed NCCIA evidence package.</p>
+  </div>
+  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="upload-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="file-label">Register a new image (JPG, PNG, WEBP, BMP, GIF · max 10 MB)
+      <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/bmp,image/gif" required>
+    </label>
+    <button type="submit" class="btn primary">Upload &amp; fingerprint</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Registered images <span class="count">{{ images|length }}</span></h2>
+    <span class="muted">Originals are encrypted at rest (Fernet). SHA-256 = exact match · pHash = visual similarity.</span>
+  </div>
+  {% if images %}
+  <div class="image-grid">
+    {% for image in images %}
+    <article class="image-card">
+      <a href="{{ url_for('image_detail', image_id=image.id) }}" class="thumb-link">
+        <img src="{{ url_for('image_preview', image_id=image.id) }}" alt="registered image" loading="lazy">
+      </a>
+      <div class="image-meta">
+        <div class="row"><strong title="{{ image.original_name }}">{{ image.original_name|truncate(26, true, '…') }}</strong><span class="muted">{{ image.width }}×{{ image.height }}</span></div>
+        <div class="mono small" title="{{ image.sha256 }}">SHA-256 {{ image.sha256[:18] }}…</div>
+        <div class="mono small" title="{{ image.phash }}">pHash {{ image.phash }}</div>
+        <div class="muted small">ID {{ image.id }} · {{ image.created_at }} · {{ image.scan_count }} scan(s)</div>
+        <div class="actions">
+          <a class="btn primary small" href="{{ url_for('scan_new', image_id=image.id) }}">Select &amp; scan</a>
+          <a class="btn ghost small" href="{{ url_for('image_detail', image_id=image.id) }}">Details</a>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No images yet. Upload your first image above.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Recent scans</h2></div>
+  {% if scans %}
+  <table class="table">
+    <thead><tr><th>Scan</th><th>Image</th><th>Mode</th><th>Status</th><th>Started</th><th></th></tr></thead>
+    <tbody>
+    {% for scan in scans %}
+      <tr>
+        <td class="mono small">{{ scan.id }}</td>
+        <td class="mono small">{{ scan.image_id }}</td>
+        <td><span class="badge {{ scan.mode }}">{{ scan.mode }}</span></td>
+        <td><span class="badge {{ scan.status }}">{{ scan.status }}</span></td>
+        <td class="small">{{ scan.started_at }}</td>
+        <td><a class="btn ghost small" href="{{ url_for('scan_result', scan_id=scan.id) }}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No scans yet. Select an image and run a General or Custom Scan.</p>
+  {% endif %}
+</section>
+{% endblock %}

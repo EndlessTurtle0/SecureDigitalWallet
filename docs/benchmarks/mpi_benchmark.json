@@ -1,0 +1,253 @@
+{
+  "generated_at": "2026-12-23T20:06:35Z",
+  "dataset_images": 160,
+  "trials": 3,
+  "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000",
+  "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+  "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+  "trials_rows": [
+    {
+      "ranks": 1,
+      "trial": 1,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 5.1842,
+      "outer_wall_s": 6.5649,
+      "bcast_s": 0.0001,
+      "scatter_s": 0.0013,
+      "compute_max_s": 5.1808,
+      "gather_s": 0.002,
+      "collect_s": 0.0,
+      "comm_s": 0.0034,
+      "imbalance_pct": 0.0,
+      "rank_counts": [
+        160
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 1,
+      "trial": 2,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 5.235,
+      "outer_wall_s": 6.3841,
+      "bcast_s": 0.0001,
+      "scatter_s": 0.0009,
+      "compute_max_s": 5.2318,
+      "gather_s": 0.0022,
+      "collect_s": 0.0001,
+      "comm_s": 0.0033,
+      "imbalance_pct": 0.0,
+      "rank_counts": [
+        160
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 1,
+      "trial": 3,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 5.0413,
+      "outer_wall_s": 6.1875,
+      "bcast_s": 0.0003,
+      "scatter_s": 0.0007,
+      "compute_max_s": 5.0382,
+      "gather_s": 0.0021,
+      "collect_s": 0.0,
+      "comm_s": 0.0031,
+      "imbalance_pct": 0.0,
+      "rank_counts": [
+        160
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 2,
+      "trial": 1,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 2.6868,
+      "outer_wall_s": 3.8589,
+      "bcast_s": 0.0002,
+      "scatter_s": 0.0008,
+      "compute_max_s": 2.6837,
+      "gather_s": 0.2832,
+      "collect_s": 0.0001,
+      "comm_s": 0.2843,
+      "imbalance_pct": 10.47,
+      "rank_counts": [
+        80,
+        80
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 2,
+      "trial": 2,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 2.5692,
+      "outer_wall_s": 3.7949,
+      "bcast_s": 0.0001,
+      "scatter_s": 0.0009,
+      "compute_max_s": 2.5662,
+      "gather_s": 0.2745,
+      "collect_s": 0.0001,
+      "comm_s": 0.2756,
+      "imbalance_pct": 10.62,
+      "rank_counts": [
+        80,
+        80
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 2,
+      "trial": 3,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 2.6337,
+      "outer_wall_s": 3.7656,
+      "bcast_s": 0.0001,
+      "scatter_s": 0.0007,
+      "compute_max_s": 2.6316,
+      "gather_s": 0.3504,
+      "collect_s": 0.0001,
+      "comm_s": 0.3513,
+      "imbalance_pct": 13.27,
+      "rank_counts": [
+        80,
+        80
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 4,
+      "trial": 1,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 1.3855,
+      "outer_wall_s": 2.6097,
+      "bcast_s": 0.0001,
+      "scatter_s": 0.0014,
+      "compute_max_s": 1.3833,
+      "gather_s": 0.1998,
+      "collect_s": 0.0001,
+      "comm_s": 0.2014,
+      "imbalance_pct": 14.41,
+      "rank_counts": [
+        40,
+        40,
+        40,
+        40
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 4,
+      "trial": 2,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 1.4458,
+      "outer_wall_s": 2.6198,
+      "bcast_s": 0.0002,
+      "scatter_s": 0.0008,
+      "compute_max_s": 1.4439,
+      "gather_s": 0.2169,
+      "collect_s": 0.0001,
+      "comm_s": 0.218,
+      "imbalance_pct": 14.97,
+      "rank_counts": [
+        40,
+        40,
+        40,
+        40
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    },
+    {
+      "ranks": 4,
+      "trial": 3,
+      "candidates": 160,
+      "engine": "mpi4py (MPI_Bcast + MPI_Scatterv + MPI_Gatherv)",
+      "launcher": "mpi4py + OpenMPI in WSL via mpiexec",
+      "mpi_total_s": 1.4115,
+      "outer_wall_s": 2.8759,
+      "bcast_s": 0.0002,
+      "scatter_s": 0.0009,
+      "compute_max_s": 1.4094,
+      "gather_s": 0.2079,
+      "collect_s": 0.0001,
+      "comm_s": 0.2091,
+      "imbalance_pct": 14.69,
+      "rank_counts": [
+        40,
+        40,
+        40,
+        40
+      ],
+      "mpi_lib": "Open MPI v5.0.10, package: Debian OpenMPI, ident: 5.0.10, repo rev: v5.0.10, Feb 23, 2026\u0000"
+    }
+  ],
+  "summary": [
+    {
+      "ranks": 1,
+      "trials": 3,
+      "median_mpi_total_s": 5.1842,
+      "median_outer_wall_s": 6.3841,
+      "median_comm_s": 0.0033,
+      "comm_overhead_pct": 0.06,
+      "median_max_compute_s": 5.1808,
+      "speedup_vs_P1": 1.0,
+      "efficiency_pct": 100.0,
+      "median_imbalance_pct": 0.0,
+      "rank_counts": [
+        160
+      ]
+    },
+    {
+      "ranks": 2,
+      "trials": 3,
+      "median_mpi_total_s": 2.6337,
+      "median_outer_wall_s": 3.7949,
+      "median_comm_s": 0.2843,
+      "comm_overhead_pct": 10.79,
+      "median_max_compute_s": 2.6316,
+      "speedup_vs_P1": 1.968,
+      "efficiency_pct": 98.42,
+      "median_imbalance_pct": 10.62,
+      "rank_counts": [
+        80,
+        80
+      ]
+    },
+    {
+      "ranks": 4,
+      "trials": 3,
+      "median_mpi_total_s": 1.4115,
+      "median_outer_wall_s": 2.6198,
+      "median_comm_s": 0.2091,
+      "comm_overhead_pct": 14.81,
+      "median_max_compute_s": 1.4094,
+      "speedup_vs_P1": 3.673,
+      "efficiency_pct": 91.82,
+      "median_imbalance_pct": 14.69,
+      "rank_counts": [
+        40,
+        40,
+        40,
+        40
+      ]
+    }
+  ]
+}

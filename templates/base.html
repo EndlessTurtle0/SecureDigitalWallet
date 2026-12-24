@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#04050c">
+  <title>{% block title %}SecureDigitalWallet{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="glow-orb orb-a" aria-hidden="true"></div>
+<div class="glow-orb orb-b" aria-hidden="true"></div>
+<div class="grid-floor" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">SDW</span>
+    <div>
+      <a class="brand-name" href="{{ url_for('index') }}">SecureDigitalWallet</a>
+      <span class="brand-sub">Distributed image monitoring · GPU deepfake detection · NCCIA reporting</span>
+    </div>
+  </div>
+  <nav>
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('index') }}">Vault</a>
+      <a href="{{ url_for('audit_page') }}">Audit trail</a>
+      <a href="{{ url_for('benchmarks_page') }}">Benchmarks</a>
+      <a href="{{ url_for('gpu_page') }}">GPU Forge ⚡</a>
+      <span class="who">{{ current_user.username }}</span>
+      <form method="post" action="{{ url_for('logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-btn">Log out</button>
+      </form>
+    {% else %}
+      <a href="{{ url_for('login') }}">Log in</a>
+      <a href="{{ url_for('register') }}">Register</a>
+    {% endif %}
+  </nav>
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer>
+  <span>CS426 Parallel and Distributed Computing — course project. 60% similarity is a project rule, not an identity match.</span>
+</footer>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("bg");
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext("2d");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var parts = [];
+  function resize() {
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    var count = Math.max(24, Math.min(64, Math.round(window.innerWidth / 28)));
+    parts = Array.from({ length: count }, function () {
+      return {
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+        r: 0.8 + Math.random() * 1.5, hue: Math.random() < 0.5 ? "0,240,255" : "255,43,214"
+      };
+    });
+  }
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+      if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + p.hue + ",0.7)"; ctx.fill();
+      for (var j = i + 1; j < parts.length; j++) {
+        var q = parts[j]; var dx = p.x - q.x; var dy = p.y - q.y; var d = dx * dx + dy * dy;
+        if (d < 15000) {
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+          ctx.strokeStyle = "rgba(" + p.hue + "," + (0.14 * (1 - d / 15000)).toFixed(3) + ")";
+          ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+    }
+    if (!reduce) requestAnimationFrame(draw);
+  }
+  resize(); if (reduce) draw(); else requestAnimationFrame(draw);
+  window.addEventListener("resize", function () { resize(); if (reduce) draw(); });
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

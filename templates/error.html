@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ code }}</h1>
+  <p>{{ message }}</p>
+  <a class="btn primary" href="{{ url_for('index') }}">Back to vault</a>
+</section>
+{% endblock %}

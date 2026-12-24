@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Log in — SecureDigitalWallet{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <h1>Log in</h1>
+  <p class="muted">Your images are stored encrypted. Only your account can view them.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username <input name="username" required autofocus autocomplete="username"></label>
+    <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+    <button type="submit" class="btn primary">Log in</button>
+  </form>
+  <p class="muted">New here? <a href="{{ url_for('register') }}">Create an account</a>.</p>
+</div>
+{% endblock %}

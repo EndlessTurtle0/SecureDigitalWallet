@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+data/
+results/
+docs/benchmarks/*.csv
+docs/benchmarks/*.png
+.venv/
+.cloud-attachments/
+.freebuff/
+gpu_bundle.zip
+PLAN.md
+CS426_SecureDigitalWallet_Assignment_3.pdf

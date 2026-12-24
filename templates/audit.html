@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Audit trail — SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-head"><h2>Hash-linked audit trail</h2></div>
+  <p class="small muted">Every record stores <span class="mono">prev_hash</span> (previous record hash) and <span class="mono">record_hash = SHA-256(prev_hash | payload_hash | timestamp | action)</span>. Changing any stored record breaks verification at that record.</p>
+  {% if verification.ok %}
+    <div class="verify-box ok"><strong>Chain verification: OK.</strong> {{ verification.records }} records, every link and record hash matches.</div>
+  {% else %}
+    <div class="verify-box bad"><strong>Chain verification: FAILED at record {{ verification.broken_at }}.</strong> {{ verification.reason }}.
+      {% if verification.record %}
+      <div class="small mono">stored action: {{ verification.record.action }} · recorded hash {{ verification.record.record_hash[:24] }}…</div>
+      {% endif %}
+    </div>
+  {% endif %}
+  <form method="post" action="{{ url_for('audit_tamper') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Demonstrate tampering — change the stored text of record
+      <input type="number" name="record_id" min="1" value="{{ verification.broken_at or 1 }}" style="width:90px">
+    </label>
+    <button type="submit" class="btn danger small">Tamper record</button>
+    <a class="btn ghost small" href="{{ url_for('audit_page') }}">Re-verify chain</a>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Records <span class="count">{{ records|length }}</span></h2></div>
+  <div class="table-wrap">
+  <table class="table compact mono tiny">
+    <thead><tr><th>#</th><th>Timestamp (UTC)</th><th>User</th><th>Action</th><th>Payload hash</th><th>Previous hash</th><th>Record hash</th></tr></thead>
+    <tbody>
+    {% for rec in records %}
+      <tr class="{{ 'tampered-row' if not verification.ok and rec.id == verification.broken_at else '' }}">
+        <td>{{ rec.id }}</td>
+        <td>{{ rec.ts }}</td>
+        <td>{{ rec.user_id or '—' }}</td>
+        <td>{{ rec.action }}</td>
+        <td title="{{ rec.payload_hash }}">{{ rec.payload_hash[:14] }}…</td>
+        <td title="{{ rec.prev_hash }}">{{ rec.prev_hash[:14] }}…</td>
+        <td title="{{ rec.record_hash }}">{{ rec.record_hash[:14] }}…</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

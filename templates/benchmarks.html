@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Benchmarks — SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>MPI search benchmark</h2>
+    <form method="post" action="{{ url_for('benchmarks_run_mpi') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn primary small" {{ 'disabled' if not bench_dataset_exists }}>Run benchmark (1, 2, 4 ranks × 3 trials)</button>
+    </form>
+  </div>
+  <p class="small muted">Same candidate dataset and same matching algorithm for every run. Timings use MPI_Wtime and include broadcast, scatter, worker compute, gather and result collection. Speedup S = T1/Tp · efficiency E = S/p × 100%.{% if not bench_dataset_exists %} <strong>Benchmark dataset not found — run <span class="mono">python scripts/fetch_datasets.py bench</span>.</strong>{% endif %}</p>
+
+  {% if mpi and mpi.summary %}
+  <table class="table">
+    <thead><tr><th>Ranks (p)</th><th>Trials</th><th>Median MPI time (s)</th><th>Median outer wall (s)</th><th>Speedup S</th><th>Efficiency E %</th><th>Comm. overhead %</th><th>Imbalance %</th><th>Candidates per rank</th></tr></thead>
+    <tbody>
+    {% for row in mpi.summary %}
+      <tr>
+        <td><strong>{{ row.ranks }}</strong></td>
+        <td>{{ row.trials }}</td>
+        <td>{{ row.median_mpi_total_s }}</td>
+        <td>{{ row.median_outer_wall_s }}</td>
+        <td>{{ row.speedup_vs_P1 if row.speedup_vs_P1 is not none else '—' }}</td>
+        <td>{{ row.efficiency_pct if row.efficiency_pct is not none else '—' }}</td>
+        <td>{{ row.comm_overhead_pct if row.comm_overhead_pct is not none else '—' }}</td>
+        <td>{{ row.median_imbalance_pct }}</td>
+        <td class="small">{{ row.rank_counts }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="small muted">Dataset: {{ mpi.dataset_images }} images · engine: {{ mpi.engine }} · launcher: {{ mpi.launcher }} · libraries: {{ mpi.mpi_lib }} · generated {{ mpi.generated_at }}</p>
+  {% if has_figs.mpi %}<div class="bench-img"><img src="{{ url_for('benchmark_figure', name='mpi_benchmark.png') }}?v={{ mtime }}" alt="MPI benchmark graph"></div>{% endif %}
+  {% else %}
+  <p class="empty">No MPI benchmark yet. Run it with the button above, or: <span class="mono">python -m vault.benchmark --dataset data/datasets/bench --ranks 1,2,4 --trials 3</span></p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>CUDA GPU evidence &amp; CPU vs GPU comparison</h2></div>
+  <p class="small muted">The CUDA runner (<span class="mono">vault/deepfake/gpu_runner.py</span>) compiles the preprocessing kernel (<span class="mono">vault/deepfake/preprocess.cu</span>), runs the pretrained classifier on an NVIDIA GPU, and writes <span class="mono">gpu_evidence.json</span>. Run it on Google Colab (T4) or a lab GPU, then upload the JSON here.</p>
+
+  <form method="post" action="{{ url_for('benchmarks_upload_gpu') }}" enctype="multipart/form-data" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Upload <span class="mono small">gpu_evidence.json</span> <input type="file" name="gpu_evidence" accept=".json,application/json" required></label>
+    <button type="submit" class="btn primary small">Save GPU evidence</button>
+  </form>
+
+  {% if gpu_file_exists and gpu and gpu.available %}
+  <h3>GPU device</h3>
+  <table class="kv">
+    <tr><th>Device</th><td>{{ gpu_evidence.device.name }} (compute capability {{ gpu_evidence.device.capability|join('.') }}, {{ gpu_evidence.device.total_memory_mb }} MB)</td></tr>
+    <tr><th>CUDA runtime / torch / cuDNN</th><td>{{ gpu_evidence.device.cuda_runtime }} / {{ gpu_evidence.device.torch }} / {{ gpu_evidence.device.cudnn }}</td></tr>
+    <tr><th>Model</th><td class="mono small">{{ gpu_evidence.model }}</td></tr>
+    <tr><th>Kernel</th><td class="mono small">{{ gpu_evidence.kernel.kernel }} · block {{ gpu_evidence.kernel.block|join('×') }} · grid per image {{ (gpu_evidence.kernel.grid_per_image or gpu_evidence.kernel.grid_per_batch)|join('×') }} · output {{ gpu_evidence.kernel.output_size|join('×') }} · {{ gpu_evidence.kernel.launches or '—' }} launches</td></tr>
+    <tr><th>Generated</th><td>{{ gpu_evidence.generated_at }}</td></tr>
+  </table>
+
+  <h3>Mean time per image (ms) on identical images</h3>
+  <table class="table">
+    <thead><tr><th>Images</th><th>CPU preprocess</th><th>CPU inference</th><th>CPU total</th><th>GPU H2D</th><th>GPU kernel (preprocess)</th><th>GPU inference</th><th>GPU D2H</th><th>GPU total</th></tr></thead>
+    <tbody>
+      {% set m = gpu.summary.means_ms %}
+      <tr>
+        <td>{{ gpu.summary.images }}</td>
+        <td>{{ m.cpu_preprocess }}</td><td>{{ m.cpu_inference }}</td><td><strong>{{ m.cpu_total }}</strong></td>
+        <td>{{ m.gpu_h2d }}</td><td>{{ m.gpu_kernel_preprocess }}</td><td>{{ m.gpu_inference }}</td><td>{{ m.gpu_d2h }}</td><td><strong>{{ m.gpu_total }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small muted">Transfer costs are included (H2D before the kernel, D2H after inference). GPU timings are synchronized with CUDA events and torch.cuda.synchronize().
+    {% if m.cpu_total and m.gpu_total %} Observed CPU/GPU total ratio: {{ '%.2f'|format(m.cpu_total / m.gpu_total) }}×.{% endif %}</p>
+  {% if has_figs.gpu %}<div class="bench-img"><img src="{{ url_for('benchmark_figure', name='cpu_vs_gpu.png') }}?v={{ mtime }}" alt="CPU vs GPU graph"></div>{% endif %}
+
+  <details>
+    <summary>Per-image timings ({{ gpu.rows|length }})</summary>
+    <table class="table compact small">
+      <thead><tr><th>SHA-256</th><th>Score GPU %</th><th>Score CPU %</th><th>GPU H2D</th><th>Kernel</th><th>GPU infer</th><th>D2H</th><th>GPU total</th><th>CPU total</th></tr></thead>
+      <tbody>
+      {% for row in gpu.rows %}
+        <tr><td class="mono tiny">{{ row.sha256[:12] }}…</td><td>{{ row.score_gpu }}</td><td>{{ row.cpu_score }}</td><td>{{ row.gpu_h2d_ms }}</td><td>{{ row.gpu_kernel_ms }}</td><td>{{ row.gpu_inference_ms }}</td><td>{{ row.gpu_d2h_ms }}</td><td>{{ row.gpu_total_ms }}</td><td>{{ row.cpu_total_ms }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% else %}
+  <p class="empty">No GPU evidence uploaded yet. {{ gpu.note if gpu and gpu.note else '' }}</p>
+  {% endif %}
+</section>
+{% endblock %}

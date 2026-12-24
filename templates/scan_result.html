@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Scan {{ scan.id }} — SecureDigitalWallet{% endblock %}
+{% block content %}
+{% if scan.status == 'running' %}
+{% set p = progress or {} %}
+<section class="card">
+  <div class="card-head">
+    <h2>Scan in progress <span class="mono small">{{ scan.id }}</span></h2>
+    <a class="btn ghost small" href="{{ url_for('index') }}">← Vault</a>
+  </div>
+  <div class="scan-progress">
+    <div class="scan-stage">{{ p.message or 'Starting scan…' }}</div>
+    <div class="scan-track"><div class="scan-fill" style="width: {{ p.pct or 3 }}%"></div></div>
+    <div class="scan-meta mono small">{{ p.pct or 3 }}% · stage {{ p.stage or 'start' }} · started {{ scan.started_at }} UTC</div>
+  </div>
+  <p class="small muted">This page refreshes by itself every 1.5 seconds. The scan stays in the background, so you can also go back to the vault and open it later.</p>
+</section>
+<script>setTimeout(function () { location.reload(); }, 1500);</script>
+{% elif scan.status == 'failed' %}
+<section class="card">
+  <div class="card-head">
+    <h2>Scan failed <span class="mono small">{{ scan.id }}</span></h2>
+    <a class="btn ghost small" href="{{ url_for('index') }}">← Vault</a>
+  </div>
+  <div class="verify-box bad">{{ r.error or 'The scan failed. Check the server log.' }}</div>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('scan_new', image_id=scan.image_id) }}">Try again</a>
+  </div>
+</section>
+{% else %}
+<section class="card">
+  <div class="card-head">
+    <h2>Scan result <span class="mono small">{{ scan.id }}</span></h2>
+    <div class="actions">
+      <span class="badge mode-{{ r.mode }}">{{ r.mode }} scan</span>
+      <a class="btn ghost small" href="{{ url_for('image_detail', image_id=scan.image_id) }}">Image details</a>
+    </div>
+  </div>
+  <div class="detail-layout">
+    <div class="detail-preview small-preview">
+      <img src="{{ url_for('image_preview', image_id=scan.image_id) }}" alt="query image">
+    </div>
+    <div>
+      <table class="kv">
+        <tr><th>Query image</th><td>{{ r.query.original_name }} · ID <span class="mono">{{ r.query.image_id }}</span></td></tr>
+        <tr><th>SHA-256</th><td class="mono">{{ r.query.sha256 }}</td></tr>
+        <tr><th>pHash</th><td class="mono">{{ r.query.phash }}</td></tr>
+        <tr><th>Similarity threshold</th><td>{{ r.threshold|int }}% (project rule, not an identity match)</td></tr>
+        <tr><th>Started / finished (UTC)</th><td>{{ r.started_at }} → {{ r.finished_at }}</td></tr>
+      </table>
+      <div class="stat-row">
+        <div class="stat"><span>{{ r.counts.sources_ok }}/{{ r.counts.sources }}</span>sources OK</div>
+        <div class="stat"><span>{{ r.counts.scanned }}</span>candidates scanned</div>
+        <div class="stat good"><span>{{ r.counts.matches }}</span>matches</div>
+        <div class="stat"><span>{{ r.counts.no_match }}</span>no-match</div>
+        <div class="stat warn"><span>{{ r.counts.inaccessible }}</span>inaccessible</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Selected sources &amp; status</h2></div>
+  <table class="table">
+    <thead><tr><th>Category</th><th>Source</th><th>Type</th><th>Status</th><th>Candidates</th><th>Message</th></tr></thead>
+    <tbody>
+    {% for s in r.scope %}
+      <tr>
+        <td><span class="badge cat-{{ s.category }}">{{ s.category_label }}</span></td>
+        <td>{{ s.label }}</td>
+        <td><span class="badge {{ s.type }}">{{ s.type }}</span></td>
+        <td><span class="badge st-{{ s.status }}">{{ s.status }}</span></td>
+        <td>{{ s.count }}</td>
+        <td class="small muted">{{ s.message or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>MPI distributed search execution</h2></div>
+  <div class="two-col">
+    <table class="kv">
+      <tr><th>Engine</th><td>{{ r.mpi.engine }}</td></tr>
+      <tr><th>Launcher</th><td>{{ r.mpi.launcher }}</td></tr>
+      <tr><th>Ranks used</th><td>{{ r.mpi.ranks }} (requested {{ r.mpi.requested_ranks }})</td></tr>
+      <tr><th>MPI library</th><td class="small">{{ r.mpi.lib_version }}</td></tr>
+      <tr><th>Collectives</th><td class="small">{{ r.mpi.collectives|join(' · ') }}</td></tr>
+    </table>
+    <table class="kv">
+      <tr><th>Broadcast (s)</th><td>{{ r.mpi.timings.bcast_s }}</td></tr>
+      <tr><th>Scatter (s)</th><td>{{ r.mpi.timings.scatter_s }}</td></tr>
+      <tr><th>Max worker compute (s)</th><td>{{ r.mpi.timings.max_compute_s }}</td></tr>
+      <tr><th>Gather (s)</th><td>{{ r.mpi.timings.gather_s }}</td></tr>
+      <tr><th>Result collection (s)</th><td>{{ r.mpi.timings.gather_and_collect_s }}</td></tr>
+      <tr><th>Total MPI wall time (s)</th><td><strong>{{ r.mpi.timings.total_s }}</strong></td></tr>
+    </table>
+  </div>
+  {% if r.mpi.per_rank %}
+  <table class="table compact">
+    <thead><tr><th>Rank</th><th>Assigned</th><th>Processed</th><th>Failed</th><th>Compute time (s)</th></tr></thead>
+    <tbody>
+    {% for p in r.mpi.per_rank %}
+      <tr><td>{{ p.rank }}</td><td>{{ p.assigned }}</td><td>{{ p.processed }}</td><td>{{ p.failed }}</td><td>{{ p.compute_s }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Deepfake analysis (qualifying candidates)</h2>
+    <span class="muted small">Model: <span class="mono">{{ r.deepfake.model }}</span> · threshold {{ r.deepfake.threshold|int }}% · uncertain band ±{{ r.deepfake.uncertain_band|int }}%</span>
+  </div>
+  <p class="small muted">{{ r.deepfake.note }}
+    {% if r.deepfake.gpu_evidence_loaded %}<strong>Saved CUDA GPU evidence is loaded and used by SHA-256.</strong>{% else %}No saved CUDA evidence found; scores below come from the CPU reference run. Upload GPU evidence on the Benchmarks page after running the CUDA runner on an NVIDIA GPU.{% endif %}</p>
+
+  {% if r.matches %}
+    {% for m in r.matches %}
+    {% set df = m.deepfake %}
+    <article class="match-card">
+      <div class="match-thumb">
+        <img src="{{ url_for('candidate_image', candidate_id=m.candidate_id) }}" alt="matched candidate {{ m.idx }}" loading="lazy">
+      </div>
+      <div class="match-body">
+        <div class="match-head">
+          <h3>Match {{ m.idx }}</h3>
+          <span class="badge cat-{{ m.category }}">{{ CATEGORY_LABELS.get(m.category, m.category) }}</span>
+          <span class="badge {{ m.source_type }}">{{ m.source_type }}</span>
+          {% if m.exact %}<span class="badge exact">EXACT SHA-256 MATCH</span>{% endif %}
+          {% if df.score is not none %}
+            <span class="badge df {{ 'bad' if df.score >= r.deepfake.threshold + r.deepfake.uncertain_band else ('warn' if df.score > r.deepfake.threshold - r.deepfake.uncertain_band else 'good') }}">deepfake likelihood {{ '%.1f'|format(df.score) }}%</span>
+            <span class="df-label">{{ df.label }}</span>
+          {% else %}
+            <span class="badge df off">{{ df.label }}</span>
+          {% endif %}
+        </div>
+        <table class="kv compact">
+          <tr><th>Source</th><td>{{ m.source_label }}{% if m.note %} <span class="muted small">— {{ m.note }}</span>{% endif %}</td></tr>
+          <tr><th>Reference URL / dataset ID</th><td class="break">{% if m.page_url and m.page_url.startswith('http') %}<a href="{{ m.page_url }}" target="_blank" rel="noopener noreferrer">{{ m.page_url }}</a>{% elif m.url and m.url.startswith('http') %}<a href="{{ m.url }}" target="_blank" rel="noopener noreferrer">{{ m.url }}</a>{% else %}{{ m.page_url or m.url or m.dataset_id or '—' }}{% endif %}</td></tr>
+          {% if m.page_url and m.url and m.url != m.page_url %}<tr><th>Matched image URL</th><td class="break small muted">{{ m.url }}</td></tr>{% endif %}
+          <tr><th>Similarity</th><td><strong>{{ '%.2f'|format(m.similarity) }}%</strong> (Hamming distance {{ m.hamming }} / 64) · collected {{ m.collected_at }}</td></tr>
+          <tr><th>Candidate SHA-256 / pHash</th><td class="mono small break">{{ m.sha256 }}<br>{{ m.phash }}</td></tr>
+          <tr><th>Deepfake score</th><td>
+            {% if df.score is not none %}<strong>{{ '%.2f'|format(df.score) }}%</strong> — {{ df.label }} · computed on {{ df.device }}
+              {% if df.timings_ms %} · timings (ms): {{ df.timings_ms }}{% endif %}
+            {% else %}{{ df.label }}{% if df.error %} <span class="muted small">({{ df.error }})</span>{% endif %}{% endif %}
+          </td></tr>
+          <tr><th>Forensic metadata</th><td>
+            Camera: {{ m.forensics.camera_model or m.forensics.camera_make or 'not present' }} · Captured: {{ m.forensics.datetime_original or 'not present' }} · Software: {{ m.forensics.software or 'not present' }} · GPS: {{ m.forensics.gps_masked or 'not present' }}
+            <div class="small muted">{{ m.forensics.summary }}</div>
+            {% if m.forensics.flags %}<div class="flag-row">{% for f in m.forensics.flags %}<span class="badge flag">{{ f }}</span>{% endfor %}</div>{% endif %}
+          </td></tr>
+        </table>
+      </div>
+    </article>
+    {% endfor %}
+  {% else %}
+    <p class="empty">No qualifying matches. Nothing to analyse with the deepfake classifier.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Forensic metadata of the query image</h2></div>
+  <table class="kv">
+    <tr><th>Format / size</th><td>{{ r.forensics_query.format }} · {{ r.forensics_query.width }}×{{ r.forensics_query.height }} · {{ r.forensics_query.size_bytes }} bytes</td></tr>
+    <tr><th>Camera make / model</th><td>{{ r.forensics_query.camera_make or 'not present' }} / {{ r.forensics_query.camera_model or 'not present' }}</td></tr>
+    <tr><th>EXIF DateTimeOriginal</th><td>{{ r.forensics_query.datetime_original or 'not present' }}</td></tr>
+    <tr><th>Software tag</th><td>{{ r.forensics_query.software or 'not present' }}</td></tr>
+    <tr><th>GPS</th><td>{{ r.forensics_query.gps_masked or 'not present' }} (masked)</td></tr>
+    <tr><th>Summary</th><td class="small">{{ r.forensics_query.summary }}</td></tr>
+    <tr><th>Flags</th><td>{% for f in r.forensics_query.flags %}<span class="badge flag">{{ f }}</span>{% else %}none{% endfor %}</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>No-match candidates <span class="count">{{ r.no_match|length }}</span></h2><span class="muted small">below the {{ r.threshold|int }}% threshold (not deepfake-analysed)</span></div>
+  {% if r.no_match %}
+  <details>
+    <summary>Show no-match candidates</summary>
+    <table class="table compact">
+      <thead><tr><th>#</th><th>Category</th><th>Source</th><th>Similarity</th><th>Hamming</th><th>Reference</th></tr></thead>
+      <tbody>
+      {% for n in r.no_match %}
+        <tr>
+          <td>{{ n.idx }}</td>
+          <td><span class="badge cat-{{ n.category }}">{{ n.category }}</span></td>
+          <td class="small">{{ n.source_label }}</td>
+          <td>{{ '%.2f'|format(n.similarity) }}%</td>
+          <td>{{ n.hamming }}</td>
+          <td class="small break">{% if n.page_url %}<a href="{{ n.page_url }}" target="_blank" rel="noopener noreferrer">{{ n.page_url }}</a>{% else %}{{ n.url }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% else %}<p class="empty">No no-match candidates recorded.</p>{% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Inaccessible candidates <span class="count">{{ r.inaccessible|length }}</span></h2><span class="muted small">recorded separately — not counted as no-match</span></div>
+  {% if r.inaccessible %}
+  <table class="table compact">
+    <thead><tr><th>#</th><th>Category</th><th>Source</th><th>Reference</th><th>Error</th></tr></thead>
+    <tbody>
+    {% for n in r.inaccessible %}
+      <tr>
+        <td>{{ n.idx }}</td>
+        <td><span class="badge cat-{{ n.category }}">{{ n.category }}</span></td>
+        <td class="small">{{ n.source_label }}</td>
+        <td class="small break">{{ n.page_url or n.url }}</td>
+        <td class="small muted">{{ n.error }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No inaccessible candidates.</p>{% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Evidence package &amp; NCCIA reporting</h2></div>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('scan_evidence', scan_id=scan.id) }}">Download evidence package (ZIP)</a>
+    <a class="btn ghost" href="{{ url_for('scan_evidence', scan_id=scan.id, gps=1) }}">Download with full GPS (authorized handling only)</a>
+    <a class="btn warn" href="{{ url_for('report_review', scan_id=scan.id) }}">Report to NCCIA (review required)</a>
+  </div>
+  <p class="small muted">GPS values are masked by default. The complaint package is a draft. No complaint or private evidence is transmitted automatically.</p>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Limitations</h2></div>
+  <ul class="limitations">
+    {% for item in r.limitations %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

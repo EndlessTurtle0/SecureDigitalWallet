@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Run a scan — SecureDigitalWallet{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>Run a scan</h2>
+    <a class="btn ghost small" href="{{ url_for('image_detail', image_id=image.id) }}">← Image details</a>
+  </div>
+  <div class="detail-layout">
+    <div class="detail-preview small-preview">
+      <img src="{{ url_for('image_preview', image_id=image.id) }}" alt="query image">
+      <div class="muted small">Query: {{ image.original_name }} · {{ image.width }}×{{ image.height }}</div>
+      <div class="mono small" title="{{ image.sha256 }}">SHA-256 {{ image.sha256[:24] }}…</div>
+      <div class="mono small">pHash {{ image.phash }}</div>
+    </div>
+
+    <form method="post" action="{{ url_for('scan_run') }}" class="scan-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="image_id" value="{{ image.id }}">
+
+      <div class="mode-tabs">
+        <label class="mode-tab"><input type="radio" name="mode" value="general" checked onchange="sdwMode()"> <span><strong>General Scan</strong><small>Default broad scan across all four source categories</small></span></label>
+        <label class="mode-tab"><input type="radio" name="mode" value="custom" onchange="sdwMode()"> <span><strong>Custom Scan</strong><small>Only the sources you select below</small></span></label>
+      </div>
+
+      <div id="generalBox" class="note-box">
+        <strong>General Scan</strong> searches every supported, authorized source category:
+        <ul class="inline-list">
+          <li><strong>Surface web</strong> — reverse image search (Google Vision / SerpApi), Openverse</li>
+          <li><strong>Social media</strong> — reverse-search hits on social domains, labelled dataset snapshot, Instagram demo account (official API), manual capture</li>
+          <li><strong>Deep web</strong> — Internet Archive, local approved non-indexed corpus</li>
+          <li><strong>Dark web</strong> — approved threat-intelligence dataset, simulated .onion resource (labelled simulated)</li>
+        </ul>
+        <span class="muted small">Sources without an API key or dataset are reported as unavailable. No exhaustive coverage is claimed.</span>
+      </div>
+
+      <div id="customBox" class="note-box hidden">
+        <strong>Custom Scan — select one or more authorized sources.</strong> MPI workers only receive candidates from your selection.
+        {% for cat_id, cat_label in CATEGORIES %}
+        <fieldset class="source-group">
+          <legend>{{ cat_label }}</legend>
+          {% for src in SOURCES if src.category == cat_id %}
+          <label class="source-row">
+            <input type="checkbox" name="sources" value="{{ src.id }}">
+            <span>
+              <strong>{{ src.label }}</strong>
+              <span class="badge {{ src.type }}">{{ src.type }}</span>
+              {% if src.env %}<span class="badge env {{ 'on' if keys.get(src.env) else 'off' }}">{{ src.env }} {{ 'set' if keys.get(src.env) else 'not set' }}</span>{% endif %}
+              <small class="muted">{{ src.description }}</small>
+            </span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% endfor %}
+      </div>
+
+      <div class="form-grid">
+        <label>Keyword for keyword-based sources <span class="muted small">(Openverse, Internet Archive, datasets)</span>
+          <input name="keyword" maxlength="60" placeholder="e.g. portrait, nature, cat">
+        </label>
+        <label>Deepfake classification threshold (%)
+          <input type="number" name="deepfake_threshold" min="0" max="100" step="1" value="{{ deepfake_threshold|int }}">
+        </label>
+        <label>MPI ranks
+          <select name="ranks">
+            {% for r in [1, 2, 4, 8] %}<option value="{{ r }}" {{ 'selected' if r == default_ranks }}>{{ r }} rank{{ 's' if r > 1 }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <label class="consent-row">
+        <input type="checkbox" name="consent_reverse" value="1">
+        <span><strong>Consent for external reverse image search.</strong> I allow a copy of this query image to be sent to the reverse
+        search providers selected in this scan (Google Vision and/or SerpApi) if their key is configured. Leave unticked to keep the image local.</span>
+      </label>
+
+      <div class="rules">
+        <span>Similarity rule: <strong>exact SHA-256 match</strong> or <strong>pHash similarity ≥ {{ similarity_threshold|int }}%</strong> qualifies a candidate for deepfake analysis.</span>
+        <span>Model: <span class="mono small">{{ deepfake_model }}</span></span>
+      </div>
+
+      <button type="submit" class="btn primary big">Run scan</button>
+      <span class="muted small">A scan can take 10–60 seconds (network fetch + MPI search + deepfake inference).</span>
+    </form>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+function sdwMode() {
+  var custom = document.querySelector('input[name="mode"][value="custom"]').checked;
+  document.getElementById('customBox').classList.toggle('hidden', !custom);
+  document.getElementById('generalBox').classList.toggle('hidden', custom);
+}
+sdwMode();
+</script>
+{% endblock %}

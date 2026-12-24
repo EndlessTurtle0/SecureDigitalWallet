@@ -1,0 +1,80 @@
+{
+  "device": {
+    "name": "Tesla T4",
+    "capability": [
+      7,
+      5
+    ],
+    "cuda_runtime": "13.0",
+    "torch": "2.14.1+cu130",
+    "cudnn": 92400,
+    "total_memory_mb": 14913
+  },
+  "model": "dima806/deepfake_vs_real_image_detection",
+  "id2label": {
+    "0": "Real",
+    "1": "Fake"
+  },
+  "threshold": 50.0,
+  "band": 10.0,
+  "kernel": {
+    "kernel": "resize_normalize_kernel",
+    "source": "vault/deepfake/preprocess.cu",
+    "block": [
+      256,
+      1,
+      1
+    ],
+    "grid_per_image": [
+      196,
+      1,
+      1
+    ],
+    "launches": 3,
+    "output_size": [
+      224,
+      224
+    ],
+    "threads_per_pixel": 1,
+    "ops_per_thread": "bilinear sampling, x/255, (x-mean)/std for 3 channels"
+  },
+  "images": {
+    "60e5201e930f6f6e4770b12d28e65b83c125786d8250779155d47f2d3b2db96d": {
+      "status": "analyzed",
+      "score": 10.57,
+      "label": "likely genuine",
+      "timings_ms": {
+        "h2d": 0.789,
+        "kernel": 0.224,
+        "inference": 23.679,
+        "d2h": 0.2,
+        "gpu_total": 24.893
+      },
+      "cpu_ms": {
+        "preprocess": 6.01,
+        "inference": 406.295,
+        "total": 412.305
+      },
+      "cpu_score": 2.7
+    },
+    "4175ff31d1a69232c2a532a73b77378bef733ceccbd925b9a7144f23fe0774ca": {
+      "status": "analyzed",
+      "score": 99.41,
+      "label": "likely manipulated (deepfake)",
+      "timings_ms": {
+        "h2d": 0.164,
+        "kernel": 0.116,
+        "inference": 23.349,
+        "d2h": 0.172,
+        "gpu_total": 23.801
+      },
+      "cpu_ms": {
+        "preprocess": 2.099,
+        "inference": 389.821,
+        "total": 391.92
+      },
+      "cpu_score": 99.39
+    }
+  },
+  "generated_at": "2026-12-23T20:52:27Z"
+}

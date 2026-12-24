@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Report to NCCIA — review{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>Review before reporting to NCCIA</h2>
+    <a class="btn ghost small" href="{{ url_for('scan_result', scan_id=scan.id) }}">← Scan result</a>
+  </div>
+  <div class="note-box warn-box"><strong>Draft only.</strong> Nothing is sent to NCCIA or to anyone else. Review the package, give consent, and the app creates a local simulated submission. You then decide whether to use the official NCCIA complaint channel yourself.</div>
+
+  <div class="two-col">
+    <div>
+      <h3>Package contents</h3>
+      <ul class="plain">
+        <li>Query image and matched candidate images</li>
+        <li><span class="mono small">complaint_package.json</span> and <span class="mono small">report.html</span></li>
+        <li>Per-match metadata JSON (EXIF, flags, GPS masked by default)</li>
+        <li>Hash-linked audit log excerpt and chain verification</li>
+        <li>Model limitations and threshold note</li>
+      </ul>
+      <table class="kv">
+        <tr><th>Scan</th><td class="mono small">{{ scan.id }}</td></tr>
+        <tr><th>Complainant</th><td>{{ complaint.complainant.username }}</td></tr>
+        <tr><th>Query image</th><td>{{ complaint.vault_image.original_name }} · <span class="mono small">{{ complaint.vault_image.sha256 }}</span></td></tr>
+        <tr><th>Matches</th><td>{{ complaint.matches|length }} · no-match {{ complaint.no_match_count }} · inaccessible {{ complaint.inaccessible|length }}</td></tr>
+        <tr><th>Audit chain</th><td>{% if complaint.audit_verification.ok %}<span class="badge st-ok">intact ({{ complaint.audit_verification.records }} records)</span>{% else %}<span class="badge st-error">BROKEN at record {{ complaint.audit_verification.broken_at }}</span>{% endif %}</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Matches in this package</h3>
+      {% for m in complaint.matches %}
+      <div class="mini-match">
+        <strong>#{{ m.idx }} · {{ CATEGORY_LABELS.get(m.category, m.category) }}</strong>
+        <div class="small break">{{ m.page_url or m.url or m.dataset_id }}</div>
+        <div class="small">Similarity {{ '%.2f'|format(m.similarity) }}%{% if m.exact %} · exact SHA-256{% endif %}
+          · deepfake: {% if m.deepfake and m.deepfake.score is not none %}{{ '%.1f'|format(m.deepfake.score) }}% ({{ m.deepfake.label }}){% else %}{{ m.deepfake.label if m.deepfake else 'not analysed' }}{% endif %}</div>
+      </div>
+      {% else %}<p class="empty">No matches in this scan.</p>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>User review and consent</h2></div>
+  <form method="post" class="consent-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="consent-row">
+      <input type="checkbox" name="include_full_gps" value="1">
+      <span>Include full GPS values in the evidence package (authorized evidence handling only). Default: GPS masked.</span>
+    </label>
+    <label class="consent-row">
+      <input type="checkbox" name="consent" value="1" required>
+      <span><strong>I reviewed this evidence package</strong> and consent to use it for a complaint through the official NCCIA channel. I understand that this button only creates a local simulated submission and transmits nothing.</span>
+    </label>
+    <div class="actions">
+      <button type="submit" class="btn warn">Create simulated submission (not transmitted)</button>
+      <a class="btn ghost" href="{{ url_for('scan_evidence', scan_id=scan.id) }}">Download package first</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Simulated submissions for this scan</h2></div>
+  {% if submissions %}
+  <table class="table">
+    <thead><tr><th>Submission</th><th>Status</th><th>Consent</th><th>Created</th></tr></thead>
+    <tbody>
+    {% for s in submissions %}
+      <tr><td class="mono small">{{ s.id }}</td><td>{{ s.status }}</td><td>{{ 'yes' if s.consent else 'no' }}</td><td class="small">{{ s.created_at }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No simulated submission yet.</p>{% endif %}
+
+  <div class="nccia-box">
+    <h3>Official NCCIA complaint channel</h3>
+    <p class="small">{{ official_nccia_note }}</p>
+    <a class="btn primary" href="{{ official_nccia_url }}" target="_blank" rel="noopener noreferrer">Open official NCCIA website ({{ official_nccia_url }})</a>
+    <p class="small muted">This project is not affiliated with NCCIA. Verify the address yourself before you send any complaint or evidence.</p>
+  </div>
+</section>
+{% endblock %}

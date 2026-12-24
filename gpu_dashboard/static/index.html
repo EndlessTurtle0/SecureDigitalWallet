@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDW // GPU FORGE — CUDA Evidence Grid</title>
+<style>
+  :root {
+    --bg: #04050c;
+    --panel: rgba(8, 14, 32, 0.78);
+    --line: rgba(0, 240, 255, 0.26);
+    --cyan: #00f0ff;
+    --magenta: #ff2bd6;
+    --violet: #8a5cff;
+    --lime: #b6ff5c;
+    --amber: #ffb800;
+    --text: #d9f4ff;
+    --dim: #6f8aa8;
+    --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+    --sans: "Segoe UI", "Bahnschrift", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- animated backdrop ---------- */
+  #bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .grid-floor {
+    position: fixed; left: -25%; right: -25%; bottom: -12vh; height: 62vh; z-index: 0; pointer-events: none;
+    background:
+      linear-gradient(to bottom, transparent, rgba(4,5,12,0.15) 30%, rgba(4,5,12,0.92) 96%),
+      repeating-linear-gradient(to right, rgba(0,240,255,0.22) 0 1px, transparent 1px 90px),
+      repeating-linear-gradient(to bottom, rgba(255,43,214,0.20) 0 1px, transparent 1px 64px);
+    transform: perspective(520px) rotateX(64deg);
+    transform-origin: 50% 100%;
+    animation: gridMove 5.5s linear infinite;
+    opacity: 0.6;
+  }
+  @keyframes gridMove { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 0, 0 0, 0 64px; } }
+  .glow-orb {
+    position: fixed; width: 46vw; height: 46vw; border-radius: 50%; filter: blur(90px);
+    opacity: 0.32; z-index: 0; pointer-events: none;
+  }
+  .orb-a { top: -16vw; right: -10vw; background: radial-gradient(circle, rgba(255,43,214,0.55), transparent 65%); }
+  .orb-b { bottom: -18vw; left: -12vw; background: radial-gradient(circle, rgba(0,240,255,0.5), transparent 65%); }
+  .scanlines {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0.35;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px);
+  }
+  .vignette {
+    position: fixed; inset: 0; z-index: 4; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(0,0,0,0.72) 100%);
+  }
+
+  /* ---------- layout ---------- */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 14px 26px;
+    background: linear-gradient(to bottom, rgba(4,6,15,0.94), rgba(4,6,15,0.72));
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 8px 30px rgba(0,240,255,0.08);
+  }
+  .logo {
+    font-family: var(--mono); font-weight: 800; font-size: 21px; letter-spacing: 3px; margin: 0;
+    color: #fff; position: relative; text-shadow: 0 0 14px rgba(0,240,255,0.9), 0 0 34px rgba(0,240,255,0.45);
+    white-space: nowrap;
+  }
+  .logo span { color: var(--magenta); text-shadow: 0 0 14px rgba(255,43,214,0.9); }
+  .logo::before, .logo::after {
+    content: attr(data-text); position: absolute; inset: 0; opacity: 0.7; pointer-events: none;
+  }
+  .logo::before { color: var(--magenta); animation: glitchA 3.8s infinite steps(2, end); }
+  .logo::after { color: var(--cyan); animation: glitchB 4.6s infinite steps(2, end); }
+  @keyframes glitchA { 0%,92%,100% { transform: none; clip-path: inset(0 0 100% 0); } 93% { transform: translate(-2px,1px); clip-path: inset(10% 0 60% 0); } 96% { transform: translate(2px,-1px); clip-path: inset(55% 0 15% 0); } }
+  @keyframes glitchB { 0%,90%,100% { transform: none; clip-path: inset(0 0 100% 0); } 91% { transform: translate(2px,0); clip-path: inset(40% 0 40% 0); } 95% { transform: translate(-2px,1px); clip-path: inset(70% 0 5% 0); } }
+  .tagline { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px;
+    letter-spacing: 1px; padding: 7px 13px; border-radius: 999px; text-transform: uppercase;
+    border: 1px solid var(--line); background: rgba(0,240,255,0.06); color: var(--cyan); white-space: nowrap;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); animation: pulse 1.6s ease-in-out infinite; }
+  .pill.online { border-color: rgba(182,255,92,0.45); color: var(--lime); background: rgba(182,255,92,0.07); }
+  .pill.online .dot { background: var(--lime); box-shadow: 0 0 12px var(--lime); }
+  .pill.offline .dot { background: var(--magenta); box-shadow: 0 0 12px var(--magenta); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.72); } }
+  .clock { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: 1px; }
+
+  main { position: relative; z-index: 10; max-width: 1320px; margin: 0 auto; padding: 26px 22px 70px; }
+
+  .hero { text-align: center; padding: 18px 0 8px; }
+  .hero h2 {
+    margin: 0; font-size: clamp(26px, 4.6vw, 52px); letter-spacing: 6px; text-transform: uppercase;
+    font-family: var(--mono); font-weight: 800; line-height: 1.05;
+    background: linear-gradient(90deg, var(--cyan), #fff 35%, var(--magenta) 68%, var(--violet));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 16px rgba(0,240,255,0.35));
+  }
+  .hero p { font-family: var(--mono); color: var(--dim); letter-spacing: 2px; font-size: 12px; margin: 10px 0 0; text-transform: uppercase; }
+
+  .panel {
+    position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px 22px; backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 0 1px rgba(255,43,214,0.06), 0 0 30px rgba(0,240,255,0.08), 0 18px 40px rgba(0,0,0,0.42);
+    overflow: hidden;
+  }
+  .panel::before, .panel::after {
+    content: ""; position: absolute; width: 16px; height: 16px; pointer-events: none; opacity: 0.9;
+  }
+  .panel::before { top: 6px; left: 6px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+  .panel::after { bottom: 6px; right: 6px; border-bottom: 2px solid var(--magenta); border-right: 2px solid var(--magenta); }
+  .panel h3 {
+    margin: 0 0 14px; font-family: var(--mono); font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--cyan); display: flex; align-items: center; gap: 10px; text-shadow: 0 0 10px rgba(0,240,255,0.5);
+  }
+  .panel h3::before { content: "◢"; color: var(--magenta); font-size: 10px; }
+  .panel h3 .sub { color: var(--dim); font-weight: 400; letter-spacing: 1px; text-shadow: none; margin-left: auto; font-size: 11px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 22px 0 18px; }
+  .stat { padding: 18px 18px 16px; }
+  .stat .klabel { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }
+  .stat .value { font-family: var(--mono); font-size: clamp(24px, 3.4vw, 38px); font-weight: 800; margin-top: 8px; letter-spacing: 1px; line-height: 1; }
+  .stat .unit { font-size: 13px; font-weight: 400; color: var(--dim); margin-left: 4px; letter-spacing: 1px; }
+  .stat .hint { font-family: var(--mono); font-size: 10px; color: var(--dim); margin-top: 8px; letter-spacing: 1px; }
+  .c-cyan { color: var(--cyan); text-shadow: 0 0 16px rgba(0,240,255,0.65); }
+  .c-magenta { color: var(--magenta); text-shadow: 0 0 16px rgba(255,43,214,0.65); }
+  .c-lime { color: var(--lime); text-shadow: 0 0 16px rgba(182,255,92,0.6); }
+  .c-violet { color: #b79bff; text-shadow: 0 0 16px rgba(138,92,255,0.7); }
+  .c-amber { color: var(--amber); text-shadow: 0 0 16px rgba(255,184,0,0.6); }
+
+  .two-col { display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 16px; margin-bottom: 16px; align-items: start; }
+
+  /* stage bars */
+  .stage { display: grid; grid-template-columns: 122px 1fr 92px; align-items: center; gap: 12px; margin: 10px 0; font-family: var(--mono); font-size: 12px; }
+  .stage .sname { color: var(--dim); letter-spacing: 0.5px; }
+  .stage .sval { text-align: right; color: var(--text); }
+  .track { height: 12px; border-radius: 4px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.06); overflow: hidden; position: relative; }
+  .track .fill {
+    height: 100%; width: 0; border-radius: 3px; transition: width 900ms cubic-bezier(.2,.9,.25,1);
+    background-size: 200% 100%; animation: sheen 2.6s linear infinite;
+  }
+  @keyframes sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .fill.cyan { background-image: linear-gradient(90deg, rgba(0,240,255,0.55), var(--cyan), rgba(0,240,255,0.55)); box-shadow: 0 0 14px rgba(0,240,255,0.8); }
+  .fill.magenta { background-image: linear-gradient(90deg, rgba(255,43,214,0.55), var(--magenta), rgba(255,43,214,0.55)); box-shadow: 0 0 14px rgba(255,43,214,0.8); }
+  .fill.violet { background-image: linear-gradient(90deg, rgba(138,92,255,0.55), var(--violet), rgba(138,92,255,0.55)); box-shadow: 0 0 14px rgba(138,92,255,0.8); }
+  .fill.lime { background-image: linear-gradient(90deg, rgba(182,255,92,0.5), var(--lime), rgba(182,255,92,0.5)); box-shadow: 0 0 14px rgba(182,255,92,0.7); }
+  .fill.amber { background-image: linear-gradient(90deg, rgba(255,184,0,0.5), var(--amber), rgba(255,184,0,0.5)); box-shadow: 0 0 14px rgba(255,184,0,0.7); }
+
+  .ratio-line { margin-top: 16px; padding-top: 14px; border-top: 1px dashed rgba(0,240,255,0.2); font-family: var(--mono); font-size: 12px; color: var(--dim); line-height: 1.7; }
+  .ratio-line b { color: var(--lime); font-size: 15px; text-shadow: 0 0 12px rgba(182,255,92,0.6); }
+
+  /* device matrix */
+  .kv { display: grid; grid-template-columns: 128px 1fr; gap: 9px 14px; font-family: var(--mono); font-size: 12px; }
+  .kv dt { color: var(--dim); letter-spacing: 1px; text-transform: uppercase; font-size: 10px; padding-top: 2px; }
+  .kv dd { margin: 0; color: var(--text); word-break: break-word; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip {
+    font-family: var(--mono); font-size: 11px; padding: 6px 10px; border-radius: 6px;
+    border: 1px solid rgba(0,240,255,0.3); background: rgba(0,240,255,0.06); color: var(--cyan); letter-spacing: 0.5px;
+  }
+  .chip.m { border-color: rgba(255,43,214,0.35); background: rgba(255,43,214,0.07); color: #ff8fe9; }
+  .chip.v { border-color: rgba(138,92,255,0.4); background: rgba(138,92,255,0.09); color: #c4aeff; }
+
+  /* pipeline flow strip */
+  .flow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 4px 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; }
+  .node { padding: 8px 12px; border: 1px solid rgba(0,240,255,0.32); border-radius: 8px; background: rgba(0,240,255,0.05); color: var(--cyan); }
+  .node.k { border-color: rgba(255,43,214,0.5); background: rgba(255,43,214,0.08); color: #ff9bea; box-shadow: 0 0 16px rgba(255,43,214,0.25); }
+  .arrow { color: var(--dim); position: relative; overflow: hidden; }
+  .arrow::after { content: "▸▸▸▸▸▸"; letter-spacing: 2px; display: inline-block; animation: flow 1.2s linear infinite; background: linear-gradient(90deg, var(--cyan), var(--magenta), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  @keyframes flow { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
+
+  /* image cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .imgcard { position: relative; border: 1px solid rgba(0,240,255,0.22); border-radius: 12px; padding: 16px; background: linear-gradient(160deg, rgba(10,18,40,0.85), rgba(5,7,18,0.92)); overflow: hidden; }
+  .imgcard::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0 1px, transparent 1px 4px); pointer-events: none; }
+  .imghead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .sha { font-family: var(--mono); font-size: 12px; color: var(--cyan); letter-spacing: 0.6px; }
+  .sha small { display: block; color: var(--dim); font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 2px; }
+  .verdict { font-family: var(--mono); font-size: 10px; letter-spacing: 1.2px; padding: 5px 9px; border-radius: 6px; text-transform: uppercase; white-space: normal; text-align: center; max-width: 58%; border: 1px solid; }
+  .verdict.good { color: var(--lime); border-color: rgba(182,255,92,0.5); background: rgba(182,255,92,0.08); box-shadow: 0 0 14px rgba(182,255,92,0.2); }
+  .verdict.bad { color: var(--magenta); border-color: rgba(255,43,214,0.55); background: rgba(255,43,214,0.09); box-shadow: 0 0 16px rgba(255,43,214,0.28); }
+  .verdict.warn { color: var(--amber); border-color: rgba(255,184,0,0.5); background: rgba(255,184,0,0.08); }
+  .verdict.dim { color: var(--dim); border-color: rgba(111,138,168,0.4); background: rgba(111,138,168,0.06); }
+  .imggauge { display: flex; align-items: center; gap: 16px; margin: 14px 0 6px; }
+  .gauge { position: relative; width: 92px; height: 92px; flex: none; }
+  .gauge svg { transform: rotate(-90deg); }
+  .gauge .gv { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--mono); }
+  .gauge .gv b { font-size: 19px; letter-spacing: 0.5px; }
+  .gauge .gv span { font-size: 8px; color: var(--dim); letter-spacing: 1.6px; }
+  .imggauge .scores { font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.9; }
+  .imggauge .scores b { color: var(--text); }
+  .stack { display: flex; height: 9px; border-radius: 4px; overflow: hidden; margin: 12px 0 4px; background: rgba(255,255,255,0.05); gap: 2px; }
+  .stack i { display: block; height: 100%; }
+  .seg-h2d { background: var(--violet); box-shadow: 0 0 10px rgba(138,92,255,0.7); }
+  .seg-kernel { background: var(--cyan); box-shadow: 0 0 10px rgba(0,240,255,0.7); }
+  .seg-infer { background: var(--magenta); box-shadow: 0 0 10px rgba(255,43,214,0.7); }
+  .seg-d2h { background: var(--lime); box-shadow: 0 0 10px rgba(182,255,92,0.6); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-family: var(--mono); font-size: 10px; color: var(--dim); margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .vs { display: grid; grid-template-columns: 52px 1fr 78px; gap: 9px; align-items: center; font-family: var(--mono); font-size: 11px; margin-top: 7px; }
+  .vs .lbl { color: var(--dim); letter-spacing: 1px; }
+  .vs .num { text-align: right; }
+
+  /* mpi */
+  .mpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .mpicard { border: 1px solid rgba(138,92,255,0.35); border-radius: 10px; padding: 14px; background: rgba(138,92,255,0.05); font-family: var(--mono); }
+  .mpicard .rank { font-size: 26px; font-weight: 800; color: #c4aeff; text-shadow: 0 0 14px rgba(138,92,255,0.7); }
+  .mpicard .rank small { font-size: 10px; color: var(--dim); letter-spacing: 1.5px; }
+  .mpicard .mrow { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 6px; }
+  .mpicard .mrow b { color: var(--text); }
+  .mpicard .track { margin-top: 9px; height: 8px; }
+
+  /* upload + empty */
+  .upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .btn {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer;
+    padding: 12px 22px; border-radius: 8px; color: #04050c; font-weight: 800; border: none;
+    background: linear-gradient(90deg, var(--cyan), var(--magenta));
+    box-shadow: 0 0 22px rgba(0,240,255,0.45), 0 0 34px rgba(255,43,214,0.3);
+    transition: transform 120ms ease, box-shadow 160ms ease;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(0,240,255,0.7), 0 0 46px rgba(255,43,214,0.45); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { background: transparent; color: var(--cyan); border: 1px solid var(--line); box-shadow: none; }
+  .hint { font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.7; }
+  .mono { font-family: var(--mono); }
+  .empty { text-align: center; padding: 52px 24px; margin-top: 26px; }
+  .empty .big {
+    font-family: var(--mono); font-weight: 800; letter-spacing: 6px; font-size: clamp(22px, 4vw, 40px);
+    color: var(--magenta); text-shadow: 0 0 20px rgba(255,43,214,0.75); animation: flicker 2.8s infinite;
+  }
+  @keyframes flicker { 0%,100% { opacity: 1; } 47% { opacity: 1; } 48% { opacity: 0.55; } 49% { opacity: 1; } 71% { opacity: 0.75; } 72% { opacity: 1; } }
+  .empty p { color: var(--dim); font-family: var(--mono); font-size: 12px; line-height: 1.9; max-width: 680px; margin: 14px auto 22px; }
+  .steps { text-align: left; display: inline-block; margin: 0 auto 24px; font-family: var(--mono); font-size: 12px; color: var(--text); line-height: 2; }
+  .steps b { color: var(--cyan); }
+
+  .foot { margin-top: 22px; text-align: center; font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
+
+  .drop {
+    position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+    background: rgba(4,5,12,0.82); backdrop-filter: blur(6px);
+    font-family: var(--mono); letter-spacing: 4px; color: var(--cyan); font-size: 20px; text-transform: uppercase;
+    border: 2px dashed var(--cyan); box-shadow: inset 0 0 80px rgba(0,240,255,0.25);
+  }
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); z-index: 80;
+    font-family: var(--mono); font-size: 12px; letter-spacing: 1px; padding: 12px 20px; border-radius: 8px;
+    background: rgba(6,12,26,0.96); border: 1px solid var(--cyan); color: var(--cyan);
+    box-shadow: 0 0 24px rgba(0,240,255,0.35); opacity: 0; pointer-events: none; transition: opacity 200ms ease, transform 200ms ease;
+    max-width: 88vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { border-color: var(--magenta); color: #ff9bea; box-shadow: 0 0 24px rgba(255,43,214,0.4); }
+
+  @media (max-width: 960px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .two-col { grid-template-columns: 1fr; }
+    .stage { grid-template-columns: 100px 1fr 78px; }
+  }
+  @media (max-width: 640px) {
+    header { padding: 10px 14px; gap: 8px 10px; }
+    .logo { font-size: 16px; letter-spacing: 1.4px; text-shadow: 0 0 10px rgba(0,240,255,0.8); }
+    .tagline { display: none; }
+    .spacer { display: none; }
+    .pill { font-size: 10px; padding: 6px 10px; }
+    .clock { font-size: 10px; }
+    main { padding: 14px 12px 54px; }
+    .hero h2 { letter-spacing: 2px; }
+    .hero p { letter-spacing: 1px; }
+    .stats { gap: 10px; margin: 14px 0 12px; }
+    .stat { padding: 13px 12px; }
+    .stat .value { font-size: 22px; }
+    .stat .hint { letter-spacing: 0.4px; }
+    .panel { padding: 16px 14px; }
+    .panel h3 { letter-spacing: 2px; flex-wrap: wrap; }
+    .stage { grid-template-columns: 82px 1fr 66px; gap: 8px; font-size: 10px; }
+    .kv { grid-template-columns: 98px 1fr; font-size: 11px; }
+    .cards { grid-template-columns: 1fr; }
+    .flow { font-size: 10px; gap: 6px; }
+    .node { padding: 6px 8px; }
+    .btn { padding: 11px 16px; letter-spacing: 1.4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .grid-floor, .logo::before, .logo::after, .arrow::after, .fill, .pill .dot, .empty .big { animation: none !important; }
+    .track .fill { transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="glow-orb orb-a"></div>
+<div class="glow-orb orb-b"></div>
+<div class="grid-floor"></div>
+<div class="vignette"></div>
+<div class="scanlines"></div>
+
+<header>
+  <h1 class="logo" data-text="SDW // GPU FORGE">SDW <span>//</span> GPU FORGE</h1>
+  <span class="tagline">CUDA evidence grid · SecureDigitalWallet</span>
+  <span class="spacer"></span>
+  <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">LINKING…</span></span>
+  <span class="clock" id="clock">--:--:--</span>
+</header>
+
+<main>
+  <section class="hero">
+    <h2>Neural Deepfake Core</h2>
+    <p>CUDA preprocessing kernel · ViT classifier · SHA-256 linked evidence</p>
+  </section>
+
+  <section id="emptyState" class="panel empty hidden">
+    <div class="big">AWAITING GPU EVIDENCE</div>
+    <p id="emptyNote">No GPU evidence loaded.</p>
+    <div class="steps">
+      <b>1.</b> Run <span class="mono">colab_gpu_benchmark.ipynb</span> on Colab with a T4 GPU.<br>
+      <b>2.</b> Download <span class="mono">gpu_evidence.json</span> from the notebook.<br>
+      <b>3.</b> Upload it here. The dashboard goes live and the Flask app uses the same file.
+    </div><br>
+    <button class="btn" id="emptyUploadBtn">Upload gpu_evidence.json</button>
+  </section>
+
+  <div id="deck" class="hidden">
+    <section class="stats">
+      <div class="panel stat">
+        <div class="klabel">CPU total / image</div>
+        <div class="value c-amber"><span id="statCpu">0</span><span class="unit">ms</span></div>
+        <div class="hint" id="hintCpu">baseline · same model</div>
+      </div>
+      <div class="panel stat">
+        <div class="klabel">GPU total / image</div>
+        <div class="value c-cyan"><span id="statGpu">0</span><span class="unit">ms</span></div>
+        <div class="hint" id="hintGpu">H2D + kernel + inference + D2H</div>
+      </div>
+      <div class="panel stat">
+        <div class="klabel">Speedup before / after</div>
+        <div class="value c-lime"><span id="statSpeed">0</span><span class="unit">×</span></div>
+        <div class="hint" id="hintSpeed">CPU total ÷ GPU total</div>
+      </div>
+      <div class="panel stat">
+        <div class="klabel">Images analysed</div>
+        <div class="value c-magenta"><span id="statImages">0</span><span class="unit">img</span></div>
+        <div class="hint" id="hintImages">matched by SHA-256</div>
+      </div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel">
+        <h3>Pipeline latency <span class="sub" id="pipelineSub">mean ms per image</span></h3>
+        <div class="flow">
+          <span class="node">HOST RAM</span><span class="arrow"></span>
+          <span class="node">H2D COPY</span><span class="arrow"></span>
+          <span class="node k">CUDA KERNEL · resize_normalize</span><span class="arrow"></span>
+          <span class="node k">ViT INFERENCE</span><span class="arrow"></span>
+          <span class="node">D2H RESULT</span>
+        </div>
+        <div id="stageBars"></div>
+        <div class="ratio-line" id="ratioLine"></div>
+      </section>
+
+      <section class="panel">
+        <h3>Device matrix</h3>
+        <dl class="kv" id="deviceKv"></dl>
+        <div class="chips" id="kernelChips"></div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-bottom:16px">
+      <h3>Analysed images <span class="sub" id="cardsSub"></span></h3>
+      <div class="legend">
+        <span><i class="seg-h2d"></i>H2D</span>
+        <span><i class="seg-kernel"></i>CUDA kernel</span>
+        <span><i class="seg-infer"></i>inference</span>
+        <span><i class="seg-d2h"></i>D2H</span>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section class="panel" style="margin-bottom:16px" id="mpiPanel">
+      <h3>MPI search cluster <span class="sub" id="mpiSub"></span></h3>
+      <div class="mpi-grid" id="mpiGrid"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Evidence uplink</h3>
+      <div class="upload-row">
+        <button class="btn" id="uploadBtn">Upload new gpu_evidence.json</button>
+        <span class="hint">Drop the JSON file anywhere on this page. It is saved to <span class="mono">results/gpu_evidence.json</span> and the Flask <span class="mono">/benchmarks</span> page uses it too.</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot" id="foot"></div>
+</main>
+
+<div id="drop" class="drop hidden">Release to uplink evidence</div>
+<div id="toast"></div>
+<input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const fmt = (v, d) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : Number(v).toFixed(d === undefined ? 1 : d);
+  const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ---------- background particle net ---------- */
+  const canvas = $("bg");
+  const ctx = canvas.getContext("2d");
+  let parts = [];
+  function resizeBg() {
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    const count = Math.max(28, Math.min(70, Math.round(window.innerWidth / 26)));
+    parts = Array.from({ length: count }, () => ({
+      x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+      vx: (Math.random() - 0.5) * 0.32, vy: (Math.random() - 0.5) * 0.32,
+      r: 0.8 + Math.random() * 1.6, hue: Math.random() < 0.5 ? "0,240,255" : "255,43,214"
+    }));
+  }
+  function drawBg() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+      if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + p.hue + ",0.75)"; ctx.fill();
+      for (let j = i + 1; j < parts.length; j++) {
+        const q = parts[j]; const dx = p.x - q.x; const dy = p.y - q.y; const dist = dx * dx + dy * dy;
+        if (dist < 15000) {
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+          ctx.strokeStyle = "rgba(" + p.hue + "," + (0.16 * (1 - dist / 15000)).toFixed(3) + ")";
+          ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+    }
+    if (!reduceMotion) requestAnimationFrame(drawBg);
+  }
+  resizeBg(); if (reduceMotion) drawBg(); else requestAnimationFrame(drawBg);
+  window.addEventListener("resize", () => { resizeBg(); if (reduceMotion) drawBg(); });
+
+  /* ---------- toast ---------- */
+  let toastTimer = null;
+  function toast(msg, isError) {
+    const t = $("toast"); t.textContent = msg; t.className = "show" + (isError ? " err" : "");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ""; }, 4200);
+  }
+
+  /* ---------- count-up ---------- */
+  function setCounter(el, target, digits, suffix) {
+    if (target === null || target === undefined) { el.textContent = "—"; return; }
+    if (reduceMotion) { el.textContent = fmt(target, digits); return; }
+    const start = performance.now(); const dur = 750; const from = 0;
+    function tick(now) {
+      const t = Math.min(1, (now - start) / dur); const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = fmt(from + (target - from) * eased, digits);
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- render helpers ---------- */
+  function verdictClass(label, status) {
+    const l = (label || "").toLowerCase();
+    if (status !== "analyzed") return "dim";
+    if (l.indexOf("manipulated") >= 0) return "bad";
+    if (l.indexOf("genuine") >= 0) return "good";
+    if (l.indexOf("uncertain") >= 0) return "warn";
+    return "dim";
+  }
+  function verdictColor(cls) {
+    return cls === "bad" ? "#ff2bd6" : cls === "good" ? "#00f0ff" : cls === "warn" ? "#ffb800" : "#6f8aa8";
+  }
+
+  function gaugeSvg(score, color) {
+    const r = 36, c = 2 * Math.PI * r, pct = Math.max(0, Math.min(100, score || 0));
+    const off = c * (1 - pct / 100);
+    return '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">' +
+      '<circle cx="46" cy="46" r="' + r + '" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"></circle>' +
+      '<circle cx="46" cy="46" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round" ' +
+      'stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" style="filter:drop-shadow(0 0 6px ' + color + ')"></circle>' +
+      '</svg>';
+  }
+
+  function bar(label, value, max, cls, unit) {
+    const pct = max > 0 && value !== null && value !== undefined ? Math.max(1.5, (value / max) * 100) : 0;
+    return '<div class="stage"><span class="sname">' + esc(label) + '</span>' +
+      '<div class="track"><div class="fill ' + cls + '" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+      '<span class="sval">' + fmt(value, 2) + ' ' + (unit || "ms") + '</span></div>';
+  }
+
+  function render(data) {
+    const ev = data.evidence || {};
+    const mpi = data.mpi || {};
+    const pill = $("statusPill"), statusText = $("statusText");
+    if (ev.available) {
+      pill.className = "pill online"; statusText.textContent = "GPU EVIDENCE ONLINE";
+      $("emptyState").classList.add("hidden"); $("deck").classList.remove("hidden");
+    } else {
+      pill.className = "pill offline"; statusText.textContent = "NO GPU EVIDENCE";
+      $("emptyState").classList.remove("hidden"); $("deck").classList.add("hidden");
+      $("emptyNote").textContent = ev.note || "No GPU evidence loaded.";
+    }
+
+    if (ev.available) {
+      const m = ev.means || {};
+      const dev = ev.device || {};
+      const kern = ev.kernel || {};
+      setCounter($("statCpu"), m.cpu_total, 1);
+      setCounter($("statGpu"), m.gpu_total, 1);
+      setCounter($("statSpeed"), ev.speedup, 2);
+      setCounter($("statImages"), ev.counts ? ev.counts.analyzed : 0, 0);
+
+      /* pipeline bars */
+      const stages = [
+        ["CPU preprocess", m.cpu_preprocess, "amber"],
+        ["CPU inference", m.cpu_inference, "amber"],
+        ["GPU H2D", m.gpu_h2d, "violet"],
+        ["GPU kernel", m.gpu_kernel, "cyan"],
+        ["GPU inference", m.gpu_inference, "magenta"],
+        ["GPU D2H", m.gpu_d2h, "lime"]
+      ];
+      const maxVal = Math.max(1, ...stages.map((s) => s[1] || 0));
+      $("stageBars").innerHTML = stages.map((s) => bar(s[0], s[1], maxVal, s[2])).join("");
+      $("ratioLine").innerHTML = "CPU total <b>" + fmt(m.cpu_total, 1) + " ms</b> → GPU total <b>" + fmt(m.gpu_total, 1) + " ms</b>" +
+        (ev.speedup ? " · observed speedup <b>" + fmt(ev.speedup, 2) + "×</b>" : "") +
+        "<br>CPU: resize/normalize + classifier on host CPU · GPU: H2D copy + CUDA kernel + ViT inference + D2H result. Same pretrained model, identical images.<br>Threshold " +
+        esc(fmt(ev.threshold, 0)) + "% fake · band ±" + esc(fmt(ev.band, 0)) + "% · CUDA events + torch.cuda.synchronize()";
+
+      /* device matrix */
+      $("deviceKv").innerHTML =
+        "<dt>Device</dt><dd class='c-cyan'>" + esc(dev.name) + "</dd>" +
+        "<dt>Compute cap.</dt><dd>sm_" + esc((dev.capability || []).join("")) + "</dd>" +
+        "<dt>VRAM</dt><dd>" + (dev.total_memory_mb ? esc(dev.total_memory_mb) + " MB" : "—") + "</dd>" +
+        "<dt>CUDA / torch</dt><dd>" + esc(dev.cuda_runtime || "—") + " / " + esc(dev.torch || "—") + "</dd>" +
+        "<dt>cuDNN</dt><dd>" + esc(dev.cudnn === null || dev.cudnn === undefined ? "—" : dev.cudnn) + "</dd>" +
+        "<dt>Model</dt><dd class='mono' style='color:#ff9bea'>" + esc(ev.model) + "</dd>" +
+        "<dt>Evidence time</dt><dd>" + esc(ev.generated_at || "—") + "</dd>";
+      $("kernelChips").innerHTML =
+        "<span class='chip m'>" + esc(kern.kernel || "kernel") + "</span>" +
+        "<span class='chip'>grid (" + esc((kern.grid_per_image || []).slice(0, 2).join(" × ") || "—") + ") / image</span>" +
+        "<span class='chip'>block " + esc((kern.block || []).slice(0, 2).join(" × ") || "—") + "</span>" +
+        "<span class='chip'>out " + esc((kern.output_size || []).join(" × ") || "—") + "</span>" +
+        (kern.launches !== null && kern.launches !== undefined ? "<span class='chip v'>" + esc(kern.launches) + " launches</span>" : "") +
+        (kern.threads_per_pixel ? "<span class='chip v'>" + esc(kern.threads_per_pixel) + " thread / pixel</span>" : "");
+
+      /* image cards */
+      const rows = ev.rows || [];
+      const cards = rows.map((r) => {
+        const cls = verdictClass(r.label, r.status);
+        const color = verdictColor(cls);
+        const g = r.gpu || {}, c = r.cpu || {};
+        const gt = g.total || 0;
+        const seg = (v) => gt > 0 && v ? '<i class="seg-' + v.key + '" style="width:' + ((v.ms / gt) * 100).toFixed(1) + '%"></i>' : "";
+        const stack = gt > 0
+          ? '<div class="stack">' +
+            (g.h2d ? '<i class="seg-h2d" style="width:' + ((g.h2d / gt) * 100).toFixed(1) + '%"></i>' : "") +
+            (g.kernel ? '<i class="seg-kernel" style="width:' + ((g.kernel / gt) * 100).toFixed(1) + '%"></i>' : "") +
+            (g.inference ? '<i class="seg-infer" style="width:' + ((g.inference / gt) * 100).toFixed(1) + '%"></i>' : "") +
+            (g.d2h ? '<i class="seg-d2h" style="width:' + ((g.d2h / gt) * 100).toFixed(1) + '%"></i>' : "") +
+            '</div>'
+          : "";
+        const maxT = Math.max(gt, c.total || 0, 1);
+        const scoreShown = (r.score === null || r.score === undefined) ? "—" : fmt(r.score, 1) + "%";
+        return '<article class="imgcard">' +
+          '<div class="imghead"><div class="sha"><small>SHA-256 fingerprint</small>' + esc((r.sha256 || "").slice(0, 20)) + '…</div>' +
+          '<span class="verdict ' + cls + '">' + esc(r.status === "analyzed" ? (r.label || "analysed") : r.status) + '</span></div>' +
+          '<div class="imggauge"><div class="gauge">' + gaugeSvg(r.score, color) +
+          '<div class="gv"><b style="color:' + color + ';text-shadow:0 0 12px ' + color + '">' + scoreShown + '</b><span>FAKE PROB.</span></div></div>' +
+          '<div class="scores">GPU score <b>' + fmt(r.score, 2) + '%</b><br>CPU score <b>' + fmt(r.cpu_score, 2) + '%</b><br>CPU/GPU <b>' + (r.ratio ? fmt(r.ratio, 2) + "×" : "—") + '</b></div></div>' +
+          stack +
+          '<div class="vs"><span class="lbl">CPU</span><div class="track"><div class="fill amber" style="width:' + (((c.total || 0) / maxT) * 100).toFixed(1) + '%"></div></div><span class="num c-amber">' + fmt(c.total, 1) + ' ms</span></div>' +
+          '<div class="vs"><span class="lbl">GPU</span><div class="track"><div class="fill cyan" style="width:' + ((gt / maxT) * 100).toFixed(1) + '%"></div></div><span class="num c-cyan">' + fmt(gt, 1) + ' ms</span></div>' +
+          '<div class="vs" style="margin-top:10px"><span class="lbl">GPU parts</span><span class="hint" style="grid-column: 2 / 4">H2D ' + fmt(g.h2d, 2) + ' · kernel ' + fmt(g.kernel, 2) + ' · infer ' + fmt(g.inference, 2) + ' · D2H ' + fmt(g.d2h, 2) + ' ms</span></div>' +
+          (r.error ? '<div class="hint" style="color:#ff9bea;margin-top:8px">' + esc(r.error) + '</div>' : "") +
+          '</article>';
+      }).join("");
+      $("cards").innerHTML = cards || '<div class="hint">No images in the evidence file.</div>';
+      $("cardsSub").textContent = rows.length + " entries · click-free, scroll";
+      $("foot").textContent = "GPU Forge · FastAPI · evidence " + (ev.generated_at || "") + " · model " + (ev.model || "");
+
+      /* MPI */
+      if (mpi.available && (mpi.summary || []).length) {
+        const list = mpi.summary;
+        const maxTime = Math.max(1, ...list.map((s) => s.median_mpi_total_s || 0));
+        $("mpiSub").textContent = (mpi.dataset_images || "?") + " images · " + (mpi.trials || "?") + " trials · " + (mpi.mpi_lib || "") + " · " + (mpi.launcher || "");
+        $("mpiGrid").innerHTML = list.map((s) => {
+          const w = Math.max(2, ((s.median_mpi_total_s || 0) / maxTime) * 100);
+          return '<div class="mpicard"><div class="rank">' + esc(s.ranks) + ' <small>RANKS</small></div>' +
+            '<div class="mrow"><span>median time</span><b>' + fmt(s.median_mpi_total_s, 3) + ' s</b></div>' +
+            '<div class="track"><div class="fill violet" style="width:' + w.toFixed(1) + '%"></div></div>' +
+            '<div class="mrow"><span>speedup</span><b class="c-lime">' + (s.speedup_vs_P1 !== null && s.speedup_vs_P1 !== undefined ? fmt(s.speedup_vs_P1, 2) + "×" : "—") + '</b></div>' +
+            '<div class="mrow"><span>efficiency</span><b>' + (s.efficiency_pct !== null && s.efficiency_pct !== undefined ? fmt(s.efficiency_pct, 1) + "%" : "—") + '</b></div>' +
+            '<div class="mrow"><span>comm overhead</span><b>' + (s.comm_overhead_pct !== null && s.comm_overhead_pct !== undefined ? fmt(s.comm_overhead_pct, 1) + "%" : "—") + '</b></div>' +
+            '</div>';
+        }).join("");
+      } else {
+        $("mpiSub").textContent = "";
+        $("mpiGrid").innerHTML = '<div class="hint">' + esc(mpi.note || "No MPI benchmark data yet.") + '</div>';
+      }
+    }
+  }
+
+  /* ---------- data loading ---------- */
+  async function load() {
+    try {
+      const res = await fetch("/api/data", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      render(data);
+    } catch (err) {
+      $("statusPill").className = "pill offline"; $("statusText").textContent = "API OFFLINE";
+      toast("Cannot load data: " + err.message, true);
+    }
+  }
+
+  /* ---------- upload ---------- */
+  async function sendFile(file) {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast("File is larger than 10 MB.", true); return; }
+    let text;
+    try { text = await file.text(); } catch (e) { toast("Cannot read the file.", true); return; }
+    try { JSON.parse(text); } catch (e) { toast("That file is not valid JSON.", true); return; }
+    toast("Uplinking " + file.name + " …");
+    try {
+      const res = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: text });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.detail || ("HTTP " + res.status));
+      toast("EVIDENCE ONLINE · " + out.device + " · " + out.analysed_images + " images");
+      await load();
+    } catch (err) {
+      toast("Upload failed: " + err.message, true);
+    }
+  }
+  $("fileInput").addEventListener("change", (e) => { sendFile(e.target.files[0]); e.target.value = ""; });
+  $("uploadBtn").addEventListener("click", () => $("fileInput").click());
+  $("emptyUploadBtn").addEventListener("click", () => $("fileInput").click());
+
+  let dragDepth = 0;
+  window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; $("drop").classList.remove("hidden"); });
+  window.addEventListener("dragover", (e) => { e.preventDefault(); });
+  window.addEventListener("dragleave", (e) => { e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) $("drop").classList.add("hidden"); });
+  window.addEventListener("drop", (e) => {
+    e.preventDefault(); dragDepth = 0; $("drop").classList.add("hidden");
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) sendFile(file);
+  });
+
+  /* ---------- clock ---------- */
+  function tickClock() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    $("clock").textContent = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + " LOCAL";
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  load();
+  setInterval(load, 15000);
+})();
+</script>
+</body>
+</html>

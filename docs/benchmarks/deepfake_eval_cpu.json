@@ -1,0 +1,193 @@
+{
+  "model": "dima806/deepfake_vs_real_image_detection",
+  "threshold": 50.0,
+  "device": "cpu",
+  "images": 16,
+  "accuracy_pct": 50.0,
+  "confusion": {
+    "tp_fake": 0,
+    "tn_real": 8,
+    "fp_real_as_fake": 0,
+    "fn_fake_as_real": 8
+  },
+  "errors": 0,
+  "note": "Small labelled evaluation set retrieved from HuggingFace (Hemg/AI-Generated-vs-Real-Images-Datasets).",
+  "details": [
+    {
+      "path": "real/real_01.jpg",
+      "truth": "real",
+      "score": 0.15,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 155.08,
+        "inference": 359.81
+      }
+    },
+    {
+      "path": "real/real_02.jpg",
+      "truth": "real",
+      "score": 0.28,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 72.18,
+        "inference": 285.47
+      }
+    },
+    {
+      "path": "real/real_03.jpg",
+      "truth": "real",
+      "score": 5.27,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 28.02,
+        "inference": 270.05
+      }
+    },
+    {
+      "path": "real/real_04.png",
+      "truth": "real",
+      "score": 0.47,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 68.99,
+        "inference": 284.47
+      }
+    },
+    {
+      "path": "real/real_05.jpg",
+      "truth": "real",
+      "score": 0.6,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 82.2,
+        "inference": 281.29
+      }
+    },
+    {
+      "path": "real/real_06.jpg",
+      "truth": "real",
+      "score": 0.18,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 35.9,
+        "inference": 280.65
+      }
+    },
+    {
+      "path": "real/real_07.jpg",
+      "truth": "real",
+      "score": 0.11,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 9.42,
+        "inference": 282.68
+      }
+    },
+    {
+      "path": "real/real_08.jpg",
+      "truth": "real",
+      "score": 0.32,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 24.5,
+        "inference": 281.57
+      }
+    },
+    {
+      "path": "fake/fake_01.jpg",
+      "truth": "fake",
+      "score": 0.5,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 12.98,
+        "inference": 278.7
+      }
+    },
+    {
+      "path": "fake/fake_02.jpg",
+      "truth": "fake",
+      "score": 21.56,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 140.78,
+        "inference": 282.21
+      }
+    },
+    {
+      "path": "fake/fake_03.jpg",
+      "truth": "fake",
+      "score": 1.68,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 71.32,
+        "inference": 276.73
+      }
+    },
+    {
+      "path": "fake/fake_04.jpg",
+      "truth": "fake",
+      "score": 0.29,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 22.85,
+        "inference": 282.51
+      }
+    },
+    {
+      "path": "fake/fake_05.jpg",
+      "truth": "fake",
+      "score": 40.12,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 14.59,
+        "inference": 480.77
+      }
+    },
+    {
+      "path": "fake/fake_06.png",
+      "truth": "fake",
+      "score": 0.49,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 96.55,
+        "inference": 321.93
+      }
+    },
+    {
+      "path": "fake/fake_07.jpg",
+      "truth": "fake",
+      "score": 22.63,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 61.36,
+        "inference": 292.06
+      }
+    },
+    {
+      "path": "fake/fake_08.png",
+      "truth": "fake",
+      "score": 1.12,
+      "predicted": "real",
+      "status": "analyzed",
+      "timings_ms": {
+        "preprocess": 42.69,
+        "inference": 291.62
+      }
+    }
+  ]
+}
