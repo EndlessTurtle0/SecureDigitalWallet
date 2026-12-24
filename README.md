@@ -1,4 +1,4 @@
-# SecureDigitalWallet — CS426 Assignment 3
+# SecureDigitalWallet
 
 Secure web-based digital image vault with distributed image search (MPI), GPU deepfake detection (CUDA),
 metadata forensics, hash-linked audit trail and a user-reviewed NCCIA evidence package.
