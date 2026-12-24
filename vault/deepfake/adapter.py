@@ -45,7 +45,7 @@ def analyze(qualifying: list[dict], threshold: float, band: float, model_name: s
     out: dict[int, dict] = {}
     cpu_queue: list[dict] = []
 
-    if config.get("VAULT_DISABLE_MODEL") == "1" and not gpu_images:
+    if config.get("VAULT_DISABLE_MODEL") == "1":
         for item in qualifying:
             out[int(item["idx"])] = {
                 "status": "model_unavailable", "score": None,

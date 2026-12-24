@@ -33,10 +33,11 @@ metadata forensics, hash-linked audit trail and a user-reviewed NCCIA evidence p
 ## 2. Quick start (Windows, app on CPU)
 
 ```powershell
-cd E:\A
 python -m pip install -r requirements.txt
 python app.py
-# open http://127.0.0.1:5000 -> Register -> upload an image
+# or: python -m uvicorn app:app --host 127.0.0.1 --port 8000
+# open http://127.0.0.1:8000 -> Register -> upload an image
+# neon GPU dashboard: http://127.0.0.1:8000/gpu
 ```
 
 On first run `.env` is created from `.env.example` with a random `FLASK_SECRET_KEY` and `VAULT_FERNET_KEY`.
@@ -47,7 +48,7 @@ No API keys are needed to use the app locally (sources without a key show status
 The app launches MPI automatically:
 
 * **Windows + WSL (used here):** `mpiexec` (OpenMPI) + `mpi4py` inside WSL, 12 cores.
-  One-time setup: `wsl -e bash -lc "python3 -m pip install --user --break-system-packages mpi4py numpy pillow"`
+  One-time setup: `wsl -e bash -lc "sudo apt-get update && sudo apt-get install -y openmpi-bin libopenmpi-dev && python3 -m pip install --user --break-system-packages mpi4py numpy pillow"`
 * **Native Windows:** install MS-MPI, then `mpiexec` works with `mpi4py`.
 * **Linux/macOS:** `mpiexec` from OpenMPI/MPICH is used directly.
 * If no MPI runtime exists the worker runs in flagged `serial-fallback` mode.
@@ -102,15 +103,13 @@ SHA-256 matches. Without saved GPU evidence, scores come from the same model on 
 
 GPU evidence JSON can also be uploaded on the app's **Benchmarks** page.
 
-**Full GUI in FastAPI (`gpu_dashboard/`):** the complete app (same pages and behaviour as the Flask GUI)
-runs on FastAPI with the same templates and database: login/register, vault, upload, image detail and integrity check,
-delete, General/Custom scan, scan result, evidence ZIP, NCCIA report review, audit trail and benchmarks.
-The neon cyberpunk GPU page is at `/gpu` (GPU device, kernel grid, pipeline stages, CPU vs GPU, MPI cards, upload).
+**FastAPI GUI & neon GPU dashboard (`app.py`):** the full application runs on FastAPI (vault, upload, image detail and integrity check, delete, General/Custom scan, scan result, evidence ZIP, NCCIA report review, audit trail, benchmarks, and the neon GPU dashboard at `/gpu`).
 
 ```bash
-python -m uvicorn gpu_dashboard.app:app --host 127.0.0.1 --port 8000
-# vault + full GUI: http://127.0.0.1:8000   (login demo / demo1234)
-# neon GPU page:   http://127.0.0.1:8000/gpu
+python app.py
+# or: python -m uvicorn app:app --host 127.0.0.1 --port 8000
+# vault + full GUI: http://127.0.0.1:8000
+# neon GPU page:    http://127.0.0.1:8000/gpu
 ```
 
 API: `GET /api/data`, `GET /api/evidence/raw`, `POST /api/upload` (raw JSON body), `GET /health`.
@@ -154,10 +153,10 @@ submission with consent, deliberate audit tampering, deletion control.
 ## 7. Architecture
 
 ```
-Browser (Flask + Jinja + CSRF + Flask-Login)
+Browser (FastAPI + Jinja + CSRF + SessionMiddleware)
   │ upload / select Image / General Scan / Custom Scan
   ▼
-Flask app ──► SQLite (users, images, audit_log, scans, candidates, detections, submissions)
+FastAPI app ──► SQLite (users, images, audit_log, scans, candidates, detections, submissions)
   │
   ├─ hashing: SHA-256 + 64-bit pHash (numpy/Pillow)
   ├─ encrypted storage: Fernet (data/encrypted/*.enc)
@@ -174,14 +173,14 @@ Flask app ──► SQLite (users, images, audit_log, scans, candidates, detecti
 ```
 
 ```
-app.py                     Flask routes
+app.py                     FastAPI routes (full GUI + /gpu dashboard + API)
 vault/
   config.py db.py hashing.py audit.py crypto_store.py
   connectors/  base.py manifest.py openverse.py archive_org.py dataset_sources.py
                google_vision.py serpapi.py instagram_api.py __init__.py
   mpi_worker.py search.py pipeline.py forensics.py evidence.py benchmark.py
   deepfake/    cpu_reference.py adapter.py gpu_runner.py preprocess.cu
-templates/ static/style.css
+templates/ static/style.css static/gpu_dashboard.html
 scripts/       fetch_datasets.py eval_deepfake.py prepare_gpu_bundle.py
 tests/         test_cases.py
 colab_gpu_benchmark.ipynb

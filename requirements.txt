@@ -1,6 +1,11 @@
-Flask>=3.0
-Flask-Login>=0.6
-Flask-WTF>=1.2
+# FastAPI web GUI + neon GPU dashboard
+fastapi>=0.110
+uvicorn>=0.29
+itsdangerous>=2.1
+python-multipart>=0.0.9
+jinja2>=3.1
+Werkzeug>=3.0
+httpx>=0.27
 cryptography>=42
 requests>=2.31
 pillow>=10
@@ -14,9 +19,3 @@ torchvision>=0.17
 transformers>=4.45
 # MPI (the actual mpiexec runtime: install MS-MPI on Windows, or OpenMPI/MPICH in WSL/Linux)
 mpi4py>=3.1
-# Full GUI + neon GPU dashboard on FastAPI (gpu_dashboard/)
-fastapi>=0.110
-uvicorn>=0.29
-itsdangerous>=2.1
-python-multipart>=0.0.9
-jinja2>=3.1

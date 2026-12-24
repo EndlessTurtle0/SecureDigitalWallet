@@ -31,13 +31,13 @@ sys.path.insert(0, str(ROOT))
 
 from PIL import Image, PngImagePlugin  # noqa: E402
 import imagehash  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 from vault import config, db, audit  # noqa: E402
 
 config.ensure_dirs()
 db.init_db()
 from app import app  # noqa: E402
-import app as app_module  # noqa: E402
 
 PASSED = 0
 FAILED = 0
@@ -127,26 +127,26 @@ def run_tests() -> None:
     check("pHash matches imagehash.phash reference", ours == str(ref_hash), f"{ours} vs {ref_hash}")
     check("SHA-256 matches hashlib", sha256_bytes(query_bytes) == hashlib.sha256(query_bytes).hexdigest())
 
-    client = app.test_client()
+    client = TestClient(app)
 
     # --- Registration / login ---
     response = client.post("/register", data={"username": "tester", "password": "secret123", "csrf_token": _csrf(client, "/register")}, follow_redirects=True)
-    check("register + login works", response.status_code == 200 and b"Secure image vault" in response.data)
+    check("register + login works", response.status_code == 200 and b"Secure image vault" in response.content)
     # logout then wrong login
-    client.post("/logout", data={"csrf_token": _csrf(client, "/")})
-    response = client.post("/login", data={"username": "tester", "password": "wrong", "csrf_token": _csrf(client, "/login")})
-    check("wrong password rejected", b"Wrong username or password" in response.data)
-    client.post("/login", data={"username": "tester", "password": "secret123", "csrf_token": _csrf(client, "/login")})
+    client.post("/logout", data={"csrf_token": _csrf(client, "/")}, follow_redirects=True)
+    response = client.post("/login", data={"username": "tester", "password": "wrong", "csrf_token": _csrf(client, "/login")}, follow_redirects=True)
+    check("wrong password rejected", b"Wrong username or password" in response.content)
+    client.post("/login", data={"username": "tester", "password": "secret123", "csrf_token": _csrf(client, "/login")}, follow_redirects=True)
 
     # --- Upload validation ---
     csrf = _csrf(client, "/")
-    response = client.post("/upload", data={"csrf_token": csrf, "image": (io.BytesIO(b"<script>alert(1)</script>"), "evil.html")}, content_type="multipart/form-data", follow_redirects=True)
-    check("unsupported upload type rejected", b"Unsupported file type" in response.data)
-    response = client.post("/upload", data={"csrf_token": csrf, "image": (io.BytesIO(b"GIF89a not really an image"), "fake.png")}, content_type="multipart/form-data", follow_redirects=True)
-    check("fake image bytes rejected", b"not a valid image" in response.data)
+    response = client.post("/upload", data={"csrf_token": csrf}, files={"image": ("evil.html", io.BytesIO(b"<script>alert(1)</script>"), "text/html")}, follow_redirects=True)
+    check("unsupported upload type rejected", b"Unsupported file type" in response.content)
+    response = client.post("/upload", data={"csrf_token": csrf}, files={"image": ("fake.png", io.BytesIO(b"GIF89a not really an image"), "image/png")}, follow_redirects=True)
+    check("fake image bytes rejected", b"not a valid image" in response.content)
     # valid upload
-    response = client.post("/upload", data={"csrf_token": csrf, "image": (io.BytesIO(query_bytes), "query.jpg")}, content_type="multipart/form-data", follow_redirects=True)
-    check("valid upload accepted and fingerprinted", b"Image registered" in response.data and b"SHA-256" in response.data)
+    response = client.post("/upload", data={"csrf_token": csrf}, files={"image": ("query.jpg", io.BytesIO(query_bytes), "image/jpeg")}, follow_redirects=True)
+    check("valid upload accepted and fingerprinted", b"Image registered" in response.content and b"SHA-256" in response.content)
 
     conn = db.get_conn()
     image = conn.execute("SELECT * FROM images").fetchone()
@@ -161,9 +161,9 @@ def run_tests() -> None:
     # --- Custom scan validation ---
     csrf = _csrf(client, f"/scan/new/{image_id}")
     response = client.post("/scan/run", data={"csrf_token": csrf, "image_id": image_id, "mode": "custom", "keyword": "x"}, follow_redirects=True)
-    check("custom scan with no source rejected", b"Select at least one source" in response.data)
+    check("custom scan with no source rejected", b"Select at least one source" in response.content)
     response = client.post("/scan/run", data={"csrf_token": csrf, "image_id": image_id, "mode": "custom", "sources": ["bogus_source"], "keyword": "x"}, follow_redirects=True)
-    check("custom scan with unknown source rejected", b"Unknown source" in response.data)
+    check("custom scan with unknown source rejected", b"Unknown source" in response.content)
     conn.close()
 
     # --- General scan ---
@@ -171,9 +171,10 @@ def run_tests() -> None:
     response = client.post("/scan/run", data={
         "csrf_token": csrf, "image_id": image_id, "mode": "general", "keyword": "portrait",
         "ranks": "2", "deepfake_threshold": "50",
-    })
-    check("general scan redirects to result", response.status_code == 302 and "/scan/" in response.headers.get("Location", ""))
-    scan_id = response.headers["Location"].rsplit("/", 1)[-1]
+    }, follow_redirects=False)
+    check("general scan redirects to result", response.status_code in (302, 303) and "/scan/" in response.headers.get("location", ""))
+    scan_id = response.headers["location"].rsplit("/", 1)[-1]
+    _wait_for_scan(scan_id)
     conn = db.get_conn()
     scan = conn.execute("SELECT * FROM scans WHERE id = ?", (scan_id,)).fetchone()
     check("scan completed and stored result", scan is not None and scan["status"] == "completed" and scan["result_json"] is not None)
@@ -210,8 +211,9 @@ def run_tests() -> None:
     response = client.post("/scan/run", data={
         "csrf_token": csrf, "image_id": image_id, "mode": "custom", "sources": ["social_dataset"],
         "keyword": "portrait", "ranks": "2", "deepfake_threshold": "50",
-    })
-    scan2_id = response.headers["Location"].rsplit("/", 1)[-1]
+    }, follow_redirects=False)
+    scan2_id = response.headers["location"].rsplit("/", 1)[-1]
+    _wait_for_scan(scan2_id)
     result2 = json.loads(conn.execute("SELECT result_json FROM scans WHERE id = ?", (scan2_id,)).fetchone()["result_json"])
     check("custom scan only used selected source", all(c["source_api"] == "social_dataset" for c in result2["matches"] + result2["no_match"] + result2["inaccessible"]))
     check("custom scan excludes other selected-scope candidates", not any(c["source_api"] in ("local_corpus", "simulated_onion") for c in result2["matches"] + result2["no_match"]))
@@ -219,14 +221,14 @@ def run_tests() -> None:
 
     # --- Result page / images / evidence package ---
     response = client.get(f"/scan/{scan_id}")
-    check("result page renders", response.status_code == 200 and b"MPI distributed search execution" in response.data)
+    check("result page renders", response.status_code == 200 and b"MPI distributed search execution" in response.content)
     match = matches[0]
     response = client.get(f"/candidate/{match['candidate_id']}/image")
-    check("candidate thumbnail route serves image", response.status_code == 200 and response.data[:2] == b"\xff\xd8")
+    check("candidate thumbnail route serves image", response.status_code == 200 and response.content[:2] == b"\xff\xd8")
     response = client.get(f"/scan/{scan_id}/evidence")
-    check("evidence package download works", response.status_code == 200 and response.data[:2] == b"PK")
+    check("evidence package download works", response.status_code == 200 and response.content[:2] == b"PK")
     zip_path = TMP / "evidence.zip"
-    zip_path.write_bytes(response.data)
+    zip_path.write_bytes(response.content)
     with zipfile.ZipFile(zip_path) as archive:
         names = archive.namelist()
         complaint = json.loads(archive.read("complaint_package.json"))
@@ -239,16 +241,16 @@ def run_tests() -> None:
 
     # --- Image detail original integrity ---
     response = client.get(f"/image/{image_id}")
-    check("image detail verifies original hash", b"match the stored values" in response.data)
+    check("image detail verifies original hash", b"match the stored values" in response.content)
 
     # --- Simulated NCCIA submission ---
     response = client.get(f"/scan/{scan_id}/report")
-    check("report review page shows consent + official channel", response.status_code == 200 and b"consent" in response.data.lower() and b"nccia.gov.pk" in response.data)
+    check("report review page shows consent + official channel", response.status_code == 200 and b"consent" in response.content.lower() and b"nccia.gov.pk" in response.content)
     csrf = _csrf(client, f"/scan/{scan_id}/report")
     response = client.post(f"/scan/{scan_id}/report", data={"csrf_token": csrf}, follow_redirects=True)
-    check("report without consent rejected", b"Consent is required" in response.data)
+    check("report without consent rejected", b"Consent is required" in response.content)
     response = client.post(f"/scan/{scan_id}/report", data={"csrf_token": csrf, "consent": "1"}, follow_redirects=True)
-    check("simulated submission created and nothing transmitted", b"Simulated submission" in response.data and b"Nothing was transmitted" in response.data)
+    check("simulated submission created and nothing transmitted", b"Simulated submission" in response.content and b"Nothing was transmitted" in response.content)
     submission = conn.execute("SELECT * FROM submissions WHERE scan_id = ?", (scan_id,)).fetchone()
     check("submission row stored as simulated", submission is not None and "simulated" in submission["status"] and submission["consent"] == 1)
     record_files = list((config.DATA_DIR / "submissions").glob("submission_*.json"))
@@ -261,7 +263,7 @@ def run_tests() -> None:
     tampered = audit.verify_chain(conn)
     check("deliberate tamper detected at the modified record", tampered["ok"] is False and tampered["broken_at"] == record_id, str(tampered))
     response = client.get("/audit")
-    check("audit page shows broken chain", b"FAILED at record" in response.data)
+    check("audit page shows broken chain", b"FAILED at record" in response.content)
 
     # --- Deletion control ---
     response = client.post(f"/image/{image_id}/delete", data={"csrf_token": _csrf(client, f"/image/{image_id}")}, follow_redirects=True)
@@ -274,11 +276,26 @@ def run_tests() -> None:
     conn.close()
 
 
+def _wait_for_scan(scan_id: str, timeout: float = 60.0) -> None:
+    """Wait for FastAPI's background scan worker thread to finish."""
+    import time
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        conn = db.get_conn()
+        try:
+            row = conn.execute("SELECT status FROM scans WHERE id = ?", (scan_id,)).fetchone()
+        finally:
+            conn.close()
+        if row and row["status"] != "running":
+            return
+        time.sleep(0.15)
+
+
 def _csrf(client, path: str) -> str:
     """Fetch a page and extract its CSRF token."""
     import re
     response = client.get(path)
-    match = re.search(r'name="csrf_token" value="([^"]+)"', response.get_data(as_text=True))
+    match = re.search(r'name="csrf_token" value="([^"]+)"', response.text)
     return match.group(1) if match else ""
 
 
