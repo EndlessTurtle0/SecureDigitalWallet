@@ -101,7 +101,8 @@ does H2D → kernel → inference → D2H, synchronizes with CUDA events + `torc
 on identical images, and writes `gpu_evidence.json`. The app uses those scores automatically for any candidate whose
 SHA-256 matches. Without saved GPU evidence, scores come from the same model on CPU and are labelled as CPU.
 
-GPU evidence JSON can also be uploaded on the app's **Benchmarks** page.
+GPU evidence JSON can also be uploaded on the app's **Benchmarks** page (`/benchmarks`) or dragged onto `/gpu`.
+See **[docs/gpu_evidence_guide.md](docs/gpu_evidence_guide.md)** for a full guide on creating a higher-quality, scan-matched `gpu_evidence.json`.
 
 **FastAPI GUI & neon GPU dashboard (`app.py`):** the full application runs on FastAPI (vault, upload, image detail and integrity check, delete, General/Custom scan, scan result, evidence ZIP, NCCIA report review, audit trail, benchmarks, and the neon GPU dashboard at `/gpu`).
 
